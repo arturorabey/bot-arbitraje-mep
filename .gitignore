@@ -1,4 +1,5 @@
 .credenciales
+credenciales*
 env
 datos
 __pycache__
