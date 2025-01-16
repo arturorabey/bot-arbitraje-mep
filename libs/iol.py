@@ -6,13 +6,13 @@ import os
 DATOS = "./datos/"
 
 def loadCreds():
-  """Carga las credenciales en credenciales.yml
+  """Carga las credenciales en credenciales_iol.yml
 
   Returns:
       dict: {"token": str, "refresh": str}
   """
   creds = None
-  with open("./credenciales.yml", 'r') as f:
+  with open("./credenciales_iol.yml", 'r') as f:
     creds = yaml.safe_load(f) 
   return creds
 
