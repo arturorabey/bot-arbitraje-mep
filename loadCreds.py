@@ -14,7 +14,7 @@ def checkBroker(broker):
       print(b)
     sys.exit()
 
-print("ingresar mercado: ")
+print("ingresar broker: ")
 broker = input()
 checkBroker(broker)
 print("Ingresar usuario: ")
