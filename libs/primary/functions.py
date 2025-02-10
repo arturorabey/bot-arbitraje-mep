@@ -1,7 +1,7 @@
 from typing import Optional
 import yaml
 import pandas as pd
-from ..ArbitrageStrategy import Price
+from ..arbitrage.Strategies import Price
 
 def loadCreds(env = "remarkets"):
   """Carga las credenciales en credenciales_primary.yml
