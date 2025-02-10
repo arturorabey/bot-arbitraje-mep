@@ -4,7 +4,7 @@ from typing import Callable, Optional
 import requests
 import websocket
 
-from libs.ArbitrageStrategy import Price
+from libs.arbitrage.Strategies import Price
 from .functions import loadCreds
 
 url = {
@@ -30,9 +30,11 @@ class APIClient:
   #   return response.json()
 
 class HTTPClient(APIClient):
+  def __init__(self, broker: str):
+    super().__init__(broker)
   def get(self, endpoint: str, params: Optional[dict] = None) -> dict:
     """Send a GET request to the API."""
-    url = f"{self.base_url}{endpoint}"
+    url = f"{self.http_url}{endpoint}"
     headers = {"X-Auth-Token": self.token}
     
     response = requests.get(url, headers=headers, params=params)
@@ -43,7 +45,7 @@ class WSClient(APIClient):
   def __init__(
       self, 
       broker: str,
-      on_price: Callable[[], None],
+      on_price: Callable[[Price], None],
   ):
     super().__init__(broker)
     self.ws = websocket.WebSocketApp(
@@ -65,11 +67,12 @@ class WSClient(APIClient):
       data = json.loads(message)
     except json.JSONDecodeError:
       print("Received non-JSON message")
-
+    print(data)
+    Ticker = data["instrumentId"]["symbol"]
     Bid = data["marketData"]["BI"][0]["price"]
     Ask = data["marketData"]["OF"][0]["price"]
 
-    price = Price(Bid, Ask)
+    price = Price(Bid, Ask, Ticker)
     on_price(price)
   def run_forever(self):
     self.ws.run_forever()
