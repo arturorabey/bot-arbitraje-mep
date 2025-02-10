@@ -1,4 +1,4 @@
-from libs.ArbitrageStrategy import Price
+from libs.arbitrage.Strategies import Price
 from libs.primary.client import WSClient
 
 if __name__ == "__main__":
