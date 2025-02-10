@@ -1,7 +1,9 @@
 import math
 
+from .MepIinfo import DiccionarioMEP
+
 from . import Price
-from . import BondsPortfolio, OrderBook, BrokerInterface
+from . import Portfolio, OrderBook, BrokerInterface
 
 # from .BrokerInterface import BrokerInterface
 
@@ -12,19 +14,27 @@ EN LOS NO PARKEADO SÓLO SE PUEDE VENDER DÓLARES.
 ¿Qué papales tineen un MEP < MEP AL30 al cierre de la rueda?
 """
 
-class MepInfo:
-  def __init__(self, ARS:str, USD:str):
-    self.ARS = ARS
-    self.USD = USD 
-class DiccionarioMEP:
-  def __init__(self):
-    self.diccionarioMEP: dict[str, MepInfo] = {}
-  def getARS(self, ticker:str):
-    return self.diccionarioMEP[ticker].ARS
-  def getUSD(self, ticker:str):
-    return self.diccionarioMEP[ticker].USD
-  def add(self, ticker:str, ARS:str, USD:str):
-    self.diccionarioMEP[ticker] = MepInfo(ARS, USD)
+
+# ESTRATEGIA MEP, ejemplo
+# Tengo 1100 en ARS
+# Tengo 1 USD
+
+# BONO_1 = 1100
+# BONO_1D = 1
+
+# BONO_2 = 1200
+# BONO_2D = 1
+
+# ratio_compro_1 = 12/11 = 1.09
+
+# == VENDO MEP_BONO2 ==
+# COMPRO BONO_2D
+# VENDO BONO_2
+
+# == COMPRO MEP_BONO1 ==
+# COMPRO BONO_1
+# VENDO BONO 2
+
 class MepStrategy:
   """
   Attributes:
@@ -60,23 +70,63 @@ class MepStrategy:
     MEP = Price(bid, ask)
     return MEP
 
-  def calculateRatio(self, A:str, B:str):
+  # def calculateRatio(self, A:str, B:str):
+  #   T = 1 - self.tariff
+
+  #   priceA = self.lastOrderBook.get(A)
+  #   priceB = self.lastOrderBook.get(B)
+
+  #   buy_ratio = (priceA.bid / priceB.ask) * (math.pow(T,2))
+  #   return buy_ratio, priceA, priceB
+
+  def run(self, portfolio: Portfolio, A: str, B: str):
+    if not self.MEPDict.isInside(A) or not self.MEPDict.isInside(B):
+      raise ValueError("One or both of the given tickers are not in the MEP dictionary.")
+
+    # --------------------------------- 'A' asset -------------------------------- #
+    # Get tickers in ARS and USD for B
+    A_TICKER_ARS = self.MEPDict.getARS(A)
+    A_TICKER_USD = self.MEPDict.getUSD(A)
+
+    # Get the MEP and assets for A
+    A_MEP = self.Corrected_MEP(A_TICKER_ARS, A_TICKER_USD)
+    A_ASSET_ARS = portfolio.get(A_TICKER_ARS)
+    A_ASSET_USD = portfolio.get(A_TICKER_USD)
+
+    # --------------------------------- 'B' asset -------------------------------- #
+    # Get the tickers in ARS and USD for B
+    B_TICKER_ARS = self.MEPDict.getARS(B)
+    B_TICKER_USD = self.MEPDict.getUSD(B)
+    
+    # get MEP and assets for B
+    B_MEP = self.Corrected_MEP(B_TICKER_ARS, B_TICKER_USD)
+    B_ASSET_ARS = portfolio.get(B_TICKER_ARS)
+    B_ASSET_USD = portfolio.get(B_TICKER_USD)
+
+
+    # --------------------------------- Arbitrage -------------------------------- #
     T = 1 - self.tariff
+    buy_B_MEP_ratio = (A_MEP.bid / B_MEP.ask) * (math.pow(T,2))
+    # buy_A_MEP_ratio = (B_MEP.bid / A_MEP.ask) * (math.pow(T,2))
 
-    priceA = self.lastOrderBook.get(A)
-    priceB = self.lastOrderBook.get(B)
-
-    buy_ratio = (priceA.bid / priceB.ask) * (math.pow(T,2))
-    return buy_ratio, priceA, priceB
-
-  def run(self, portfolio: BondsPortfolio, A: str, B: str):
-    buy_ratio, priceA, priceB = self.calculateRatio(A,B)
-
-    if buy_ratio > 1 + self.minimum_earnings:
+    if buy_B_MEP_ratio > 1 + self.minimum_earnings:
       if not portfolio.hasParking(A):
         return
-      self.broker.sell(A, self.volume, priceA.ask)
-      portfolio.removeParking(A, self.volume)
-      portfolio.removeBonds(A, self.volume)
-      self.broker.buy(B, self.volume, priceB.bid)
-      portfolio.addBonds(B, self.volume)
+
+      # Buy A assets in USD
+      self.broker.buy(A_TICKER_USD, self.volume, A_ASSET_USD.bid)
+      portfolio.addAssets(A, self.volume)
+      # Sell A assets in ARS
+      self.broker.sell(A_TICKER_ARS, self.volume, A_ASSET_ARS.ask)
+      portfolio.removeAssets(A, self.volume)
+
+      # Buy B assets in ARS
+      self.broker.buy(B_TICKER_ARS, self.volume, B_ASSET_ARS.bid)
+      portfolio.addAssets(B, self.volume)
+      # Sell B assets in USD
+      self.broker.sell(B_TICKER_USD, self.volume, B_ASSET_USD.ask)
+      # Remove the same quantity of B assets and parking
+      portfolio.removeParking(B, self.volume)
+      portfolio.removeAssets(B,self.volume)
+      
+      portfolio.depositUSD(self.volume * B_ASSET_USD.ask)
