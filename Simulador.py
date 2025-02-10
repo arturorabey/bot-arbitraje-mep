@@ -1,5 +1,14 @@
+import threading
 import tkinter as tk
 import tkinter.ttk as ttk
+import logging
+from libs.arbitrage import BrokerInterface, Price, Portfolio
+from libs.arbitrage.Strategies import BondsStrategy
+from  libs.primary.client import WSClient
+
+format = "%(asctime)s: %(message)s"
+logging.basicConfig(format=format, level=logging.INFO,
+                    datefmt="%H:%M:%S")
 
 root = tk.Tk()
 
@@ -62,17 +71,68 @@ for col in columns:
 
 # Pack the treeview
 order_table.pack(fill=tk.BOTH, expand=True)
-# Sample data
-sample_data = [
-  ("AAPL", "Buy", 10, 150.00, 1500.00, "Open"),
-  ("GOOGL", "Sell", 5, 2800.00, 14000.00, "Closed"),
-  ("MSFT", "Hold", 20, 300.00, 6000.00, "Open"),
-  ("TSLA", "Buy", 3, 700.00, 2100.00, "Open"),
-  ("AMZN", "Sell", 2, 3500.00, 7000.00, "Closed")
-]
 
-# Insert sample data into the table
-for row in sample_data:
-  order_table.insert("", tk.END, values=row)
+# -------------------------------- Fake Broker ------------------------------- #
+class FakeBroker(BrokerInterface):
+  def __init__(self):
+    pass
+  def buy(self, ticker: str, quantity: int, price:float):
+    values = [ticker,"Buy",quantity,price,price * quantity,0]
+    logging.info("On Buy: %s", values)
+    order_table.insert("", tk.END, values=values)
+  def sell(self, ticker: str, quantity: int, price: float):
+    values = [ticker,"",quantity,price,price * quantity,0]
+    logging.info("On Sell: %s", values)
+    order_table.insert("", tk.END, values=values)
+  
+arbitrage = BondsStrategy(
+  broker=FakeBroker(),
+  tariff=0.1,
+  minimum_earnings=0.01,
+  volume=10
+)
+
+T1_ARS = "MERV - XMEV - GD30 - 24hs"
+T1_USD = "MERV - XMEV - GD30D - 24hs"
+
+T2_ARS = "MERV - XMEV - KO - 24hs"
+T2_USD = "MERV - XMEV - KOD - 24hs"
+
+portfolio = Portfolio()
+portfolio.depositARS(pow(10, 7))
+portfolio.depositUSD(pow(10, 4))
+portfolio.addAssets(T1_ARS, 300)
+portfolio.addAssets(T1_USD, 300)
+portfolio.addParking(T2_ARS, 300)
+portfolio.addParking(T2_USD, 300)
+
+# -------------------- Connection between socket and table ------------------- #
+
+def on_price(price: Price):
+  logging.info("On Price: %s", price.ticker)
+  
+  # arbitrage.updateOrderBook(price)
+  # arbitrage.run(portfolio=None, A="ARS", B="USD") 
+  values = [price.ticker, "Hold", 0, str(price), 0, 0]
+  order_table.insert("", tk.END, values=values)
+
+logging.info("Starting socket thread")
+ws_client = WSClient(
+  broker="veta",
+  on_price=on_price
+  )
+ws_client.subscribe_symbols([
+  "MERV - XMEV - AL30 - 24hs", 
+  "MERV - XMEV - AL30D - 24hs"
+])
+
+# Start socket when "start_button" is clicked
+def start_socket():
+  socket_thread = threading.Thread(target=ws_client.run_forever)
+  socket_thread.start()
+
+start_button.config(command=start_socket)
+stop_button.config(command=ws_client.stop)
 
 root.mainloop()
+logging.info("All done")
