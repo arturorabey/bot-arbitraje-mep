@@ -1,18 +1,9 @@
 from typing import Optional
-import yaml
 import pandas as pd
+
+from .client import HTTPClient
 from ..arbitrage.Strategies import Price
 
-def loadCreds(env = "remarkets"):
-  """Carga las credenciales en credenciales_primary.yml
-
-  Returns:
-      dict: {"token": str, "refresh": str}
-  """
-  creds = None
-  with open(f"./credenciales_{env}.yml", 'r') as f:
-    creds = yaml.safe_load(f) 
-  return creds
 
 def createInstrumentsTable(data):
   market = []
@@ -31,3 +22,16 @@ def extractPrice(data):
   ask = data["marketData"]["OF"][0]["price"]
   p = Price(bid, ask)
   return p
+
+def bulkPriceRequest(client: HTTPClient, symbols: list[str]):
+  prices = []
+  for symbol in symbols:
+    params = {
+      "symbol": symbol,
+      "marketId": "ROFX",
+      "entries": "BI,OF,LA,OP,CL,SE,OI"
+    }
+    data = client.get("/rest/marketdata/get", params)
+    price = extractPrice(data)
+    prices.append(price)
+  return prices

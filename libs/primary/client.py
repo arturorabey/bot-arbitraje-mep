@@ -1,11 +1,12 @@
 import json
+import logging
 from typing import Callable, Optional
 
 import requests
 import websocket
 
 from libs.arbitrage.Strategies import Price
-from .functions import loadCreds
+from .creds import loadCreds
 
 url = {
   "remarkets": "api.remarkets.primary.com.ar",
@@ -41,6 +42,9 @@ class HTTPClient(APIClient):
     response.raise_for_status()
     return response.json()
 
+def onError(ws: websocket, error):
+  logging.error("### error ###\n%s", error.__traceback__())
+
 class WSClient(APIClient):
   def __init__(
       self, 
@@ -54,8 +58,8 @@ class WSClient(APIClient):
         "X-Auth-Token": self.token
       },
       on_message= lambda _, message: self.on_message(message, on_price),
-      on_error= lambda _, error: print(f"### error ###\n{error}"),
-      on_close= lambda _: print("### closed ###"),
+      on_error= onError,
+      on_close= lambda _: logging.info("### closed ###"),
       on_open = lambda _: self.ws.send(self.subscription_string)
     )
     self.subscription_string = ""
