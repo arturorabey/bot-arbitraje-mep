@@ -3,8 +3,10 @@ import tkinter as tk
 import tkinter.ttk as ttk
 import logging
 from libs.arbitrage import BrokerInterface, Price, Portfolio
-from libs.arbitrage.Strategies import BondsStrategy
-from  libs.primary.client import WSClient
+from libs.arbitrage.Strategies import MepStrategy 
+from libs.primary import symbols
+from  libs.primary.client import HTTPClient, WSClient
+import libs.primary.functions as pri
 
 format = "%(asctime)s: %(message)s"
 logging.basicConfig(format=format, level=logging.INFO,
@@ -81,22 +83,31 @@ class FakeBroker(BrokerInterface):
     logging.info("On Buy: %s", values)
     order_table.insert("", tk.END, values=values)
   def sell(self, ticker: str, quantity: int, price: float):
-    values = [ticker,"",quantity,price,price * quantity,0]
+    values = [ticker,"Sell",quantity,price,price * quantity,0]
     logging.info("On Sell: %s", values)
     order_table.insert("", tk.END, values=values)
-  
-arbitrage = BondsStrategy(
+
+tickers_list = []
+with open('./tickers.txt', 'r') as file:
+  tickers_list = [line.strip() for line in file.readlines()]
+
+# init prices with tickers
+mep_dict = symbols.createCIMepDict(tickers_list)
+
+arbitrage = MepStrategy(
   broker=FakeBroker(),
-  tariff=0.1,
-  minimum_earnings=0.01,
-  volume=10
+  tariff=0,
+  minimum_earnings=0,
+  volume=10,
+  mep_dict=mep_dict
 )
+A = "AL29"
+B = "GD29"
+T1_ARS = mep_dict.getARS(A)
+T1_USD = mep_dict.getUSD(A)
 
-T1_ARS = "MERV - XMEV - GD30 - 24hs"
-T1_USD = "MERV - XMEV - GD30D - 24hs"
-
-T2_ARS = "MERV - XMEV - KO - 24hs"
-T2_USD = "MERV - XMEV - KOD - 24hs"
+T2_ARS = mep_dict.getARS(B)
+T2_USD = mep_dict.getUSD(B)
 
 portfolio = Portfolio()
 portfolio.depositARS(pow(10, 7))
@@ -105,16 +116,20 @@ portfolio.addAssets(T1_ARS, 300)
 portfolio.addAssets(T1_USD, 300)
 portfolio.addParking(T2_ARS, 300)
 portfolio.addParking(T2_USD, 300)
+# -------------------------------- init prices ------------------------------- #
+http_client = HTTPClient("veta")
 
+list = mep_dict.generateSymbolsList()
+prices = pri.bulkPriceRequest(http_client, list)
+portfolio.order_book.updateManyPrices(list,prices)
 # -------------------- Connection between socket and table ------------------- #
 
 def on_price(price: Price):
   logging.info("On Price: %s", price.ticker)
+  portfolio.order_book.updatePrice(price.ticker, price)
+  arbitrage.run(portfolio, A, B)
+  arbitrage.run(portfolio, B, A)
   
-  # arbitrage.updateOrderBook(price)
-  # arbitrage.run(portfolio=None, A="ARS", B="USD") 
-  values = [price.ticker, "Hold", 0, str(price), 0, 0]
-  order_table.insert("", tk.END, values=values)
 
 logging.info("Starting socket thread")
 ws_client = WSClient(
@@ -122,8 +137,7 @@ ws_client = WSClient(
   on_price=on_price
   )
 ws_client.subscribe_symbols([
-  "MERV - XMEV - AL30 - 24hs", 
-  "MERV - XMEV - AL30D - 24hs"
+  T1_ARS, T1_USD, T2_ARS, T2_USD
 ])
 
 # Start socket when "start_button" is clicked
