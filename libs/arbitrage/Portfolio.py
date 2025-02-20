@@ -1,7 +1,10 @@
+from .OrderBook import OrderBook
+
 class Portfolio:
   def __init__(self):
-    self.AssetsPosition = {}
-    self.AssetsParking = {}
+    self.assets_position = {}
+    self.assets_parking = {}
+    self.order_book = OrderBook()
     self.USD = 0
     self.ARS = 0
     # self.BondArbitrage = []
@@ -10,26 +13,26 @@ class Portfolio:
   def depositUSD(self, amount: int):
     self.USD += amount
   def hasParking(self, bondName: str, amount: int):
-    if len(self.BondsParking) == 0:
+    if len(self.assets_parking) == 0:
       return False
-    if self.BondsParking[bondName] < amount:
+    if self.assets_parking[bondName] < amount:
       return False
     return True
   def addAssets(self, ticker:str, volume: int):
-    if not (ticker in self.AssetsPosition):
-      self.AssetsPosition[ticker] = volume
+    if not (ticker in self.assets_position):
+      self.assets_position[ticker] = volume
 
-    self.AssetsPosition[ticker] += volume
+    self.assets_position[ticker] += volume
   def addParking(self, ticker:str, volume: int):
-    if not (ticker in self.BondsParking):
-      self.BondsParking[ticker] = volume
+    if not (ticker in self.assets_parking):
+      self.assets_parking[ticker] = volume
 
-    self.BondsParking[ticker] += volume
+    self.assets_parking[ticker] += volume
   def removeParking(self, ticker:str, volume: int):
-    if not (ticker in self.BondsParking):
+    if not (ticker in self.assets_parking):
       raise ValueError(f"Can't remove {volume} bonds from {ticker}, because it's not in the portfolio")
-    self.BondsParking[ticker] -= volume
+    self.assets_parking[ticker] -= volume
   def removeAssets(self, ticker:str, volume: int):
-    if not (ticker in self.BondsParking):
+    if not (ticker in self.assets_position):
       raise ValueError(f"Can't remove {volume} bonds from {ticker}, because it's not in the portfolio")
-    self.AssetsPosition[ticker] -= volume
+    self.assets_position[ticker] -= volume

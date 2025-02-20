@@ -4,7 +4,7 @@ class MepInfo:
     self.ARS = ARS
     self.USD = USD 
 
-class DiccionarioMEP:
+class MEPDictionary:
   """
   A class to manage a dictionary of MEP information.
 
@@ -29,12 +29,20 @@ class DiccionarioMEP:
     Checks if the given ticker is present in the dictionary.
   """
   def __init__(self):
-    self.diccionarioMEP: dict[str, MepInfo] = {}
+    self.__dict: dict[str, MepInfo] = {}
+    self.tickers = []
   def getARS(self, ticker:str):
-    return self.diccionarioMEP[ticker].ARS
+    return self.__dict[ticker].ARS
   def getUSD(self, ticker:str):
-    return self.diccionarioMEP[ticker].USD
+    return self.__dict[ticker].USD
   def add(self, ticker:str, ARS:str, USD:str):
-    self.diccionarioMEP[ticker] = MepInfo(ARS, USD)
+    self.__dict[ticker] = MepInfo(ARS, USD)
+    self.tickers.append(ticker)
+  def generateSymbolsList(self):
+    symbols_list = []
+    for t in self.tickers:
+      symbols_list.append(self.getARS(t))
+      symbols_list.append(self.getUSD(t))
+    return symbols_list
   def isInside(self, ticker:str):
-    return ticker in self.diccionarioMEP
+    return ticker in self.__dict
