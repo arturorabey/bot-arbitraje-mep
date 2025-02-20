@@ -1,4 +1,7 @@
 import pandas as pd
+import logging
+
+from ..arbitrage.MepIinfo import MEPDictionary
 
 instruments = pd.read_pickle('./datos/veta_instruments.pkl')
 split_index = instruments.index.str.split(' - ', expand=True)
@@ -20,7 +23,7 @@ def get24hs(ticker: str):
   elif len(filtered_rows) == 1:
     res = ' - '.join(filtered_rows.iloc[0])
   else:
-    raise ValueError("No rows found for ticker = '{ticker}' and type = '24hs'")
+    raise ValueError(f"No rows found for ticker = '{ticker}' and type = '24hs'")
   return res
 
 def getCI(ticker: str):
@@ -29,11 +32,11 @@ def getCI(ticker: str):
   res = ""
   # Check the number of rows
   if len(filtered_rows) > 1:
-    raise ValueError("More than one row found for ticker = '{ticker}' and type = 'CI'")
+    raise ValueError(f"More than one row found for ticker = '{ticker}' and type = 'CI'")
   elif len(filtered_rows) == 1:
     res = ' - '.join(filtered_rows.iloc[0])
   else:
-    raise ValueError("No rows found for ticker = '{ticker}' and type = 'CI'")
+    raise ValueError(f"No rows found for ticker = '{ticker}' and type = 'CI'")
   return res
 
 def getARS24hs(ticker:str):
@@ -51,11 +54,16 @@ def getUSDCI(ticker:str):
 def createCITable(tickers: list[str]):
   USD = []
   ARS = []
+  new_tickets = []
   for t in tickers:
-    USD.append(getUSDCI(t))
-    ARS.append(getARSCI(t))
+    try:
+      USD.append(getUSDCI(t))
+      ARS.append(getARSCI(t))
+      new_tickets.append(t)
+    except ValueError as e:
+      logging.error(e)
 
-  df = pd.DataFrame({"tickers": tickers, "USD": USD, "ARS": ARS})
+  df = pd.DataFrame({"tickers": new_tickets, "USD": USD, "ARS": ARS})
   return df
 def create24hsTable(tickers: list[str]):
   USD = []
@@ -66,3 +74,10 @@ def create24hsTable(tickers: list[str]):
 
   df = pd.DataFrame({"tickers": tickers, "USD": USD, "ARS": ARS})
   return df
+
+def createCIMepDict(tickers: list[str]):
+  df = createCITable(tickers)
+  mep_dict = MEPDictionary()
+  for i, row in df.iterrows():
+    mep_dict.add(row['tickers'], row['ARS'], row['USD'])
+  return mep_dict
