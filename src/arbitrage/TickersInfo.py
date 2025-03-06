@@ -1,4 +1,10 @@
 
+class TickersInfo():
+  def __init__(self, name: str, symbol_usd:str, symbol_ars:str):
+    self.name = name
+    self.symbol_usd = symbol_usd
+    self.symbol_ars = symbol_ars
+
 class MepInfo:
   def __init__(self, ARS:str, USD:str):
     self.ARS = ARS
@@ -41,6 +47,10 @@ class MEPDictionary:
       return self.__dict[ticker].USD
     except KeyError:
       raise KeyError(f"Ticker {ticker} not found in dictionary")
+  def getTickersInfo(self, ticker:str):
+    ars_symbol = self.getARS(ticker)
+    usd_symbol = self.getUSD(ticker)
+    return TickersInfo(ticker, usd_symbol, ars_symbol)
   def add(self, ticker:str, ARS:str, USD:str):
     self.__dict[ticker] = MepInfo(ARS, USD)
     self.tickers.append(ticker)

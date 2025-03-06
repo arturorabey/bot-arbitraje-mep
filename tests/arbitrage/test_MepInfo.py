@@ -1,5 +1,5 @@
 import pytest
-from src.arbitrage.MepIinfo import MepInfo, MEPDictionary
+from src.arbitrage.TickersInfo import MepInfo, MEPDictionary
 
 class TestMepInfo:
   def test_init(self):

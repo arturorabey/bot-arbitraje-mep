@@ -1,7 +1,7 @@
 import logging
 import math
 
-from .MepIinfo import MEPDictionary 
+from .TickersInfo import MEPDictionary, TickersInfo
 
 from .Price import Price 
 from . import Portfolio, OrderBook, BrokerInterface
@@ -36,11 +36,6 @@ EN LOS NO PARKEADO SÓLO SE PUEDE VENDER DÓLARES.
 # COMPRO BONO_1
 # VENDO BONO 2
 
-class TickersInfo():
-  def __init__(self, name: str, symbol_usd:str, symbol_ars:str):
-    self.name = name
-    self.symbol_usd = symbol_usd
-    self.symbol_ars = symbol_ars
 
 class MepStrategy:
   """
@@ -113,10 +108,10 @@ class MepStrategy:
     portfolio.removeAssets(tickers.B,self.volume)
     
   
-  def arbitrage(self, portfolio: Portfolio, tickers: TickersInfo):
+  def arbitrage(self, portfolio: Portfolio, sell_tickers: TickersInfo, buy_tickers):
 
-    self.sellUSD(portfolio, tickers)
-    self.buyUSD(portfolio, tickers)
+    self.sellUSD(portfolio, sell_tickers)
+    self.buyUSD(portfolio, buy_tickers)
     
     logging.info(f"Arbitrage done, buying {self.volume} {A} assets and selling {self.volume} {B} assets")
     portfolio.depositUSD(self.volume * B_ASSET_USD.ask)
@@ -129,21 +124,19 @@ class MepStrategy:
     # Get tickers in ARS and USD for B
     A_TICKER_ARS = self.mep_dict.getARS(A)
     A_TICKER_USD = self.mep_dict.getUSD(A)
+    A_TICKERS_INFO = TickersInfo(A, A_TICKER_USD, A_TICKER_ARS)
 
     # Get the MEP and assets for A
     A_MEP = self.Corrected_MEP(portfolio, A_TICKER_ARS, A_TICKER_USD)
-    # A_ASSET_ARS = portfolio.order_book.get(A_TICKER_ARS)
-    # A_ASSET_USD = portfolio.order_book.get(A_TICKER_USD)
 
     # --------------------------------- 'B' asset -------------------------------- #
     # Get the tickers in ARS and USD for B
     B_TICKER_ARS = self.mep_dict.getARS(B)
     B_TICKER_USD = self.mep_dict.getUSD(B)
+    B_TICKERS_INFO = TickersInfo(B, B_TICKER_USD, B_TICKER_ARS)
     
     # get MEP and assets for B
     B_MEP = self.Corrected_MEP(portfolio, B_TICKER_ARS, B_TICKER_USD)
-    # B_ASSET_ARS = portfolio.order_book.get(B_TICKER_ARS)
-    # B_ASSET_USD = portfolio.order_book.get(B_TICKER_USD)
 
 
     # --------------------------------- Arbitrage -------------------------------- #
@@ -156,29 +149,7 @@ class MepStrategy:
       if not portfolio.hasParking(A):
         return
 
-      # Buy A assets in USD
-      logging.info(f"Buying {self.volume} {A} assets in USD")
-      self.broker.buy(A_TICKER_USD, self.volume, A_ASSET_USD.bid)
-      portfolio.addAssets(A, self.volume)
-      # Sell A assets in ARS
-      logging.info(f"Selling {self.volume} {A} assets in ARS")
-      self.broker.sell(A_TICKER_ARS, self.volume, A_ASSET_ARS.ask)
-      portfolio.removeAssets(A, self.volume)
-
-      # Buy B assets in ARS
-      logging.info(f"Buying {self.volume} {B} assets in ARS")
-      self.broker.buy(B_TICKER_ARS, self.volume, B_ASSET_ARS.bid)
-      portfolio.addAssets(B, self.volume)
-      # Sell B assets in USD
-      logging.info(f"Selling {self.volume} {B} assets in USD")
-      self.broker.sell(B_TICKER_USD, self.volume, B_ASSET_USD.ask)
-      # Remove the same quantity of B assets and parking
-      logging.info(f"Removing {B} parking")
-      portfolio.removeParking(B, self.volume)
-      portfolio.removeAssets(B,self.volume)
-      
-      logging.info(f"Arbitrage done, buying {self.volume} {A} assets and selling {self.volume} {B} assets")
-      portfolio.depositUSD(self.volume * B_ASSET_USD.ask)
+      self.arbitrage(portfolio, A_TICKERS_INFO, B_TICKERS_INFO)
 
 class MepListStrategy(MepStrategy):
   def __init__(self, *args, **keywargs):
