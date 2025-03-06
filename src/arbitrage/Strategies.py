@@ -67,7 +67,7 @@ class MepStrategy:
   # def updateOrderBook(self, lastOrderBook: OrderBook):
   #   self.lastOrderBook = lastOrderBook
 
-  def Corrected_MEP(self, portfolio: Portfolio, ARS:str, USD:str, symbol: str):
+  def corrected_mep(self, portfolio: Portfolio, ARS:str, USD:str, symbol: str):
     T = 1 - self.tariff
     p_ARS = portfolio.order_book.get(ARS)
     p_USD = portfolio.order_book.get(USD)
@@ -127,7 +127,7 @@ class MepStrategy:
     A_TICKERS_INFO = TickersInfo(A, A_TICKER_USD, A_TICKER_ARS)
 
     # Get the MEP and assets for A
-    A_MEP = self.Corrected_MEP(portfolio, A_TICKER_ARS, A_TICKER_USD)
+    A_MEP = self.corrected_mep(portfolio, A_TICKER_ARS, A_TICKER_USD)
 
     # --------------------------------- 'B' asset -------------------------------- #
     # Get the tickers in ARS and USD for B
@@ -136,7 +136,7 @@ class MepStrategy:
     B_TICKERS_INFO = TickersInfo(B, B_TICKER_USD, B_TICKER_ARS)
     
     # get MEP and assets for B
-    B_MEP = self.Corrected_MEP(portfolio, B_TICKER_ARS, B_TICKER_USD)
+    B_MEP = self.corrected_mep(portfolio, B_TICKER_ARS, B_TICKER_USD)
 
 
     # --------------------------------- Arbitrage -------------------------------- #
@@ -160,7 +160,7 @@ class MepListStrategy(MepStrategy):
     for t in tickers:
       ars = self.mep_dict.getARS(t)
       usd = self.mep_dict.getUSD(t)
-      mep = self.Corrected_MEP(portfolio, ars, usd, t)
+      mep = self.corrected_mep(portfolio, ars, usd, t)
       mep_list.append(mep)
 
     return mep_list
