@@ -1,7 +1,7 @@
 import pandas as pd
 import logging
 
-from ..arbitrage.MepIinfo import MEPDictionary
+from ..arbitrage.TickersInfo import MEPDictionary
 
 instruments = pd.read_pickle('./datos/veta_instruments.pkl')
 split_index = instruments.index.str.split(' - ', expand=True)
