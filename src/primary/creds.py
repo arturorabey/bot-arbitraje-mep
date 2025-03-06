@@ -1,6 +1,5 @@
 import yaml
 
-
 def loadCreds(env = "remarkets"):
   """Carga las credenciales en credenciales_primary.yml
 
@@ -8,6 +7,6 @@ def loadCreds(env = "remarkets"):
       dict: {"token": str, "refresh": str}
   """
   creds = None
-  with open(f"./credenciales_{env}.yml", 'r') as f:
+  with open(f"../credenciales_{env}.yml", 'r') as f:
     creds = yaml.safe_load(f) 
   return creds

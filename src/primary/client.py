@@ -5,7 +5,7 @@ from typing import Callable, Optional
 import requests
 import websocket
 
-from libs.arbitrage.Strategies import Price
+from ..arbitrage.Strategies import Price
 from .creds import loadCreds
 
 url = {

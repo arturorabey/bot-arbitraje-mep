@@ -1,5 +1,5 @@
-from libs.arbitrage.Strategies import Price
-from libs.primary.client import WSClient
+from .arbitrage.Strategies import Price
+from .primary.client import WSClient
 
 if __name__ == "__main__":
   client = WSClient("veta", lambda x: print(x))

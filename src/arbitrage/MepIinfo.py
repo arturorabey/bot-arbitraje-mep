@@ -30,11 +30,17 @@ class MEPDictionary:
   """
   def __init__(self):
     self.__dict: dict[str, MepInfo] = {}
-    self.tickers = []
+    self.tickers: list[str] = []
   def getARS(self, ticker:str):
-    return self.__dict[ticker].ARS
+    try:
+      return self.__dict[ticker].ARS
+    except KeyError:
+      raise KeyError(f"Ticker {ticker} not found in dictionary")
   def getUSD(self, ticker:str):
-    return self.__dict[ticker].USD
+    try:
+      return self.__dict[ticker].USD
+    except KeyError:
+      raise KeyError(f"Ticker {ticker} not found in dictionary")
   def add(self, ticker:str, ARS:str, USD:str):
     self.__dict[ticker] = MepInfo(ARS, USD)
     self.tickers.append(ticker)

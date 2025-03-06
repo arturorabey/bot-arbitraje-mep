@@ -2,11 +2,11 @@ import threading
 import tkinter as tk
 import tkinter.ttk as ttk
 import logging
-from libs.arbitrage import BrokerInterface, Price, Portfolio
-from libs.arbitrage.Strategies import MepStrategy 
-from libs.primary import symbols
-from  libs.primary.client import HTTPClient, WSClient
-import libs.primary.functions as pri
+from .arbitrage import BrokerInterface, Price, Portfolio
+from .arbitrage.Strategies import MepStrategy 
+from .primary import symbols
+from  .primary.client import HTTPClient, WSClient
+from .primary import functions as pri
 
 format = "%(asctime)s: %(message)s"
 logging.basicConfig(format=format, level=logging.INFO,
