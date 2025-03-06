@@ -1,5 +1,12 @@
 import pytest
-from src.arbitrage.TickersInfo import MepInfo, MEPDictionary
+from src.arbitrage.TickersInfo import MepInfo, MEPDictionary, TickersInfo
+
+class TestTickersInfo:
+  def test_init(self):
+    ti = TickersInfo('ticker', 'USD', 'ARS')
+    assert ti.name == 'ticker'
+    assert ti.symbol_ars == 'ARS'
+    assert ti.symbol_usd == 'USD'
 
 class TestMepInfo:
   def test_init(self):
