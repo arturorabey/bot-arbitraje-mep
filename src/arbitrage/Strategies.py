@@ -172,8 +172,8 @@ class MepStrategy:
 
     # --------------------------------- Arbitrage -------------------------------- #
     T = 1 - self.tariff
-    buy_B_MEP_ratio = (A_MEP.bid / B_MEP.ask) * (math.pow(T,2))
-    # buy_A_MEP_ratio = (B_MEP.bid / A_MEP.ask) * (math.pow(T,2))
+    # buy_B_MEP_ratio = (A_MEP.bid / B_MEP.ask) * (math.pow(T,2))
+    buy_B_MEP_ratio = (A_MEP.bid / B_MEP.ask)
 
     logging.info(f"Buy {B}/{A} MEP ratio: {buy_B_MEP_ratio}")
     if buy_B_MEP_ratio > 1 + self.minimum_earnings:

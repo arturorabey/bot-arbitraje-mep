@@ -9,15 +9,19 @@ class TestBroker(BrokerInterface):
   def __init__(self):
     self.lastBuy:str = None
     self.lastSell:str = None
+    self.sellHistory: list[str] = []
+    self.buyHistory: list[str] = []
     self.buyCounter = 0
     self.sellCounter = 0
   def buy(self, ticker: str, quantity: int, price:float):
     self.buyCounter += 1
     self.lastBuy = ticker
+    self.buyHistory.append(ticker)
     return [ticker,"Buy",quantity,price,price * quantity,0]
   def sell(self, ticker: str, quantity: int, price: float):
     self.sellCounter += 1
     self.lastSell = ticker
+    self.sellHistory.append(ticker)
     return [ticker,"Sell",quantity,price,price * quantity,0]
   def reset(self):
     self.lastBuy = None
@@ -105,21 +109,21 @@ class TestMepStrategy:
     mep_strategy = MepStrategy(broker=broker, tariff=0.01, minimum_earnings=0.01, volume=100)
     portfolio = Portfolio()
 
-    A_USD_SYMBOL = symbols_mannager.getUSDCI("AL30")
-    A_ARS_SYMBOL = symbols_mannager.getARSCI("AL30")
+    USD_SYMBOL = symbols_mannager.getUSDCI("AL30")
+    ARS_SYMBOL = symbols_mannager.getARSCI("AL30")
 
-    USD_A = Price(99,100, A_USD_SYMBOL)
-    ARS_A = Price(990,1000, A_ARS_SYMBOL)
+    USD = Price(99,100, USD_SYMBOL)
+    ARS = Price(990,1000, ARS_SYMBOL)
     
-    portfolio.order_book.updatePrice(A_USD_SYMBOL, USD_A)
-    portfolio.order_book.updatePrice(A_ARS_SYMBOL, ARS_A)
+    portfolio.order_book.updatePrice(USD_SYMBOL, USD)
+    portfolio.order_book.updatePrice(ARS_SYMBOL, ARS)
 
-    A_INFO = TickersInfo("AL30", A_USD_SYMBOL, A_ARS_SYMBOL)
+    INFO = TickersInfo("AL30", USD_SYMBOL, ARS_SYMBOL)
     
     # mep = mep_strategy.mep(portfolio=portfolio, ARS=A_ARS_SYMBOL, USD=A_USD_SYMBOL, symbol="AL30")
     
     # Without parking, should throw error
-    pytest.raises(ValueError, mep_strategy.buyUSD, portfolio, A_INFO)
+    pytest.raises(ValueError, mep_strategy.buyUSD, portfolio, INFO)
     broker.reset()
     
     # shoyldn't modify assets parking and position an error in buyUSD
@@ -129,52 +133,100 @@ class TestMepStrategy:
     
     # without ARS, shoud throw error
     portfolio.addParking("AL30", 100)
-    pytest.raises(ValueError, mep_strategy.buyUSD, portfolio, A_INFO)
+    pytest.raises(ValueError, mep_strategy.buyUSD, portfolio, INFO)
     with pytest.raises(KeyError):
       assert portfolio.assets_position["AL30"] == 0
       assert portfolio.assets_parking["AL30"] == 0
     broker.reset()
 
     # tariff should be added to the buy and sell
-    buy_tarif = mep_strategy.calculateTariff(100, ARS_A.ask)
-    sell_tarif = mep_strategy.calculateTariff(100, USD_A.bid)
+    buy_tarif = mep_strategy.calculateTariff(100, ARS.ask)
+    sell_tarif = mep_strategy.calculateTariff(100, USD.bid)
 
     # with ars and parking should be everything ok
-    initial_ars = ARS_A.ask*100 + buy_tarif
+    initial_ars = ARS.ask*100 + buy_tarif
     portfolio.depositARS(initial_ars)
-    mep_strategy.buyUSD(portfolio, A_INFO)
+    mep_strategy.buyUSD(portfolio, INFO)
     assert broker.buyCounter == 1
     assert broker.sellCounter == 1
-    assert broker.lastBuy == A_ARS_SYMBOL
-    assert broker.lastSell == A_USD_SYMBOL
+    assert broker.lastBuy == ARS_SYMBOL
+    assert broker.lastSell == USD_SYMBOL
     assert portfolio.assets_parking["AL30"] == 0
     assert portfolio.assets_position["AL30"] == 0
     # To buy, use the ask price and apply tariffs.
-    assert portfolio.ARS == initial_ars - (ARS_A.ask*100 + buy_tarif)
+    assert portfolio.ARS == initial_ars - (ARS.ask*100 + buy_tarif)
     # To sell, use the bid price and apply tariffs.
-    assert portfolio.USD == USD_A.bid*100 - sell_tarif
+    assert portfolio.USD == USD.bid*100 - sell_tarif
 
   def test_arbitrage(self):
     broker = TestBroker()
     mep_strategy = MepStrategy(broker=broker, tariff=0.01, minimum_earnings=0.01, volume=100)
     portfolio = Portfolio()
 
-    SELL_USD_SYMBOL = symbols_mannager.getUSDCI("AL30")
-    SELL_ARS_SYMBOL = symbols_mannager.getARSCI("AL30")
+    TOSELL_USD_SYMBOL = symbols_mannager.getUSDCI("AL30")
+    TOSELL_ARS_SYMBOL = symbols_mannager.getARSCI("AL30")
 
-    SELL_USD = Price(99,100, SELL_USD_SYMBOL)
-    SELL_ARS = Price(990,1000, SELL_ARS_SYMBOL)
+    TOSELL_USD = Price(99,100, TOSELL_USD_SYMBOL)
+    TOSELL_ARS = Price(990,1000, TOSELL_ARS_SYMBOL)
 
-    BUY_USD_SYMBOL = symbols_mannager.getUSDCI("GD30")
-    BUY_ARS_SYMBOL = symbols_mannager.getARSCI("GD30")
+    TOBUY_USD_SYMBOL = symbols_mannager.getUSDCI("GD30")
+    TOBUY_ARS_SYMBOL = symbols_mannager.getARSCI("GD30")
 
-    BUY_USD = Price(99,100, BUY_USD_SYMBOL)
-    BUY_ARS = Price(990,1000, BUY_ARS_SYMBOL)
+    TOBUY_USD = Price(99,100, TOBUY_USD_SYMBOL)
+    TOBUY_ARS = Price(890,900, TOBUY_ARS_SYMBOL)
     
-    portfolio.order_book.updatePrice(SELL_USD_SYMBOL, SELL_USD)
-    portfolio.order_book.updatePrice(SELL_ARS_SYMBOL, SELL_ARS)
+    portfolio.order_book.updatePrice(TOSELL_USD_SYMBOL, TOSELL_USD)
+    portfolio.order_book.updatePrice(TOSELL_ARS_SYMBOL, TOSELL_ARS)
+    portfolio.order_book.updatePrice(TOBUY_USD_SYMBOL, TOBUY_USD)
+    portfolio.order_book.updatePrice(TOBUY_ARS_SYMBOL, TOBUY_ARS)
 
-    A_INFO = TickersInfo("AL30", SELL_USD_SYMBOL, SELL_ARS_SYMBOL)
+    TOSELL_INFO = TickersInfo("AL30", TOSELL_USD_SYMBOL, TOSELL_ARS_SYMBOL)
+    TOBUY_INFO = TickersInfo("GD30", TOBUY_USD_SYMBOL, TOBUY_ARS_SYMBOL)
 
-    mep_strategy.arbitrage(portfolio, A_INFO)
+    # Without parking, should throw error
+    pytest.raises(ValueError, mep_strategy.arbitrage, portfolio, TOSELL_INFO, TOBUY_INFO)
+    assert broker.buyCounter == 0
+    assert broker.sellCounter == 0
+    pytest.raises(KeyError, lambda: portfolio.assets_position["AL30"])
+    pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
+    broker.reset()
+
+    portfolio.addParking("AL30", 100)
+    # Without USD, should throw error
+    pytest.raises(ValueError, mep_strategy.arbitrage, portfolio, TOSELL_INFO, TOBUY_INFO)
+    assert broker.buyCounter == 0
+    assert broker.sellCounter == 0
+    pytest.raises(KeyError, lambda: portfolio.assets_position["AL30"])
+    pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
+    broker.reset()
+
+    # tariff should be added to the buy and sell
+    buy_TOSELL_tariff = mep_strategy.calculateTariff(100, TOSELL_USD.ask)
+    sell_TOSELL_tariff = mep_strategy.calculateTariff(100, TOSELL_ARS.bid)
+
+    initial_usd = TOSELL_USD.ask*100 + buy_TOSELL_tariff
+    portfolio.depositUSD(initial_usd)
+
+    # without ARS, shoud throw error
+    pytest.raises(ValueError, mep_strategy.arbitrage, portfolio, TOSELL_INFO, TOBUY_INFO)
+    assert broker.buyCounter == 0
+    assert broker.sellCounter == 0
+    pytest.raises(KeyError, lambda: portfolio.assets_position["AL30"])
+    pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
+    broker.reset()
+    
+    buy_TOBUY_tariff = mep_strategy.calculateTariff(100, TOSELL_ARS.ask)
+    sell_TOBUY_tariff = mep_strategy.calculateTariff(100, TOBUY_USD.bid)
+    
+    initial_ars = TOBUY_ARS.ask*100 + buy_TOBUY_tariff
+    portfolio.depositARS(initial_ars)    
+
+    mep_strategy.arbitrage(portfolio, TOSELL_INFO, TOBUY_INFO)
+    assert broker.sellHistory == [TOSELL_ARS_SYMBOL, TOBUY_USD_SYMBOL]
+    assert broker.buyHistory == [TOSELL_USD_SYMBOL, TOBUY_ARS_SYMBOL]
+    assert portfolio.assets_position["AL30"] == 0
+    assert portfolio.assets_parking["AL30"] == 0
+    assert portfolio.assets_position["GD30"] == 0
+    assert portfolio.ARS == 0
+    assert portfolio.USD == TOBUY_USD.bid*100 - sell_TOBUY_tariff
     
