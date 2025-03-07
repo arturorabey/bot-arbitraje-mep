@@ -12,7 +12,7 @@ class SymbolsMannager:
     # transform the MultiIndex "split_index" into a DataFrame
     symbols = split_index.to_frame(index=False)
     symbols.columns = ['market', 'exchange', 'ticker', "type"]
-    self.symbol = symbols
+    self.symbols = symbols
 
   def get24hs(self, ticker: str):
     # Filter the rows with ticker = "AL30" and type = "24hs"
