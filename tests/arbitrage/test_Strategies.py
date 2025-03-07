@@ -1,7 +1,7 @@
 import pytest
 from src.arbitrage import BrokerInterface, Portfolio, Price
 from src.arbitrage.TickersInfo import TickersInfo
-from src.arbitrage.Strategies import MepStrategy, MepListStrategy
+from src.arbitrage.Strategies import MepStrategy, MepListStrategy, calculateTariff, mep, corrected_mep
 from src.arbitrage.TickersInfo import MEPDictionary
 from src.primary.symbols import SymbolsMannager
 
@@ -43,8 +43,7 @@ class TestMepStrategy:
     assert type(mep_strategy.mep_dict) == type(MEPDictionary())
   
   def test_corrected_mep(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(broker=broker, tariff=0.01, minimum_earnings=0.01, volume=100)
+    tariff = 0.01
     portfolio = Portfolio()
 
     A_USD_TICKER = symbols_mannager.getUSDCI("AL30")
@@ -56,15 +55,15 @@ class TestMepStrategy:
     portfolio.order_book.updatePrice(A_USD_TICKER, USD_A)
     portfolio.order_book.updatePrice(A_ARS_TICKER, ARS_A)
     
-    mep = mep_strategy.mep(portfolio=portfolio, ARS=A_ARS_TICKER, USD=A_USD_TICKER, symbol="A")
-    assert mep.bid == ARS_A.bid / USD_A.ask
-    assert mep.ask == ARS_A.ask / USD_A.bid
-    assert mep.symbol == "A"
+    _mep = mep(portfolio=portfolio, ARS=A_ARS_TICKER, USD=A_USD_TICKER, symbol="A", tariff=tariff)
+    assert _mep.bid == ARS_A.bid / USD_A.ask
+    assert _mep.ask == ARS_A.ask / USD_A.bid
+    assert _mep.symbol == "A"
 
-    corrected_mep = mep_strategy.corrected_mep(portfolio=portfolio, ARS=A_ARS_TICKER, USD=A_USD_TICKER, symbol="A")
-    assert corrected_mep.bid == mep.bid * (1 - 0.01) ** 2
-    assert corrected_mep.ask == mep.ask * (1 - 0.01) ** 2
-    assert corrected_mep.symbol == "A"
+    _corrected_mep = corrected_mep(portfolio=portfolio, ARS=A_ARS_TICKER, USD=A_USD_TICKER, symbol="A", tariff=tariff)
+    assert _corrected_mep.bid == _mep.bid * (1 - 0.01) ** 2
+    assert _corrected_mep.ask == _mep.ask * (1 - 0.01) ** 2
+    assert _corrected_mep.symbol == "A"
   
   def test_sellUSD(self):
     broker = TestBroker()
@@ -88,8 +87,8 @@ class TestMepStrategy:
       assert portfolio.assets_position["AL30"] == 0
       assert portfolio.assets_parking["AL30"] == 0
     
-    buy_tarif = mep_strategy.calculateTariff(100, USD_A.ask)
-    sell_tarif = mep_strategy.calculateTariff(100, ARS_A.bid)
+    buy_tarif = calculateTariff(100, USD_A.ask, mep_strategy.tariff)
+    sell_tarif = calculateTariff(100, ARS_A.bid, mep_strategy.tariff)
 
     initial_usd = USD_A.ask*100 + buy_tarif
     portfolio.depositUSD(initial_usd)
@@ -140,8 +139,8 @@ class TestMepStrategy:
     broker.reset()
 
     # tariff should be added to the buy and sell
-    buy_tarif = mep_strategy.calculateTariff(100, ARS.ask)
-    sell_tarif = mep_strategy.calculateTariff(100, USD.bid)
+    buy_tarif = calculateTariff(100, ARS.ask, mep_strategy.tariff)
+    sell_tarif = calculateTariff(100, USD.bid, mep_strategy.tariff)
 
     # with ars and parking should be everything ok
     initial_ars = ARS.ask*100 + buy_tarif
@@ -191,7 +190,7 @@ class TestMepStrategy:
     pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
     broker.reset()
 
-    portfolio.addParking("AL30", 100)
+    portfolio.addParking("GD30", 100)
     # Without USD, should throw error
     pytest.raises(ValueError, mep_strategy.arbitrage, portfolio, TOSELL_INFO, TOBUY_INFO)
     assert broker.buyCounter == 0
@@ -201,9 +200,10 @@ class TestMepStrategy:
     broker.reset()
 
     # tariff should be added to the buy and sell
-    buy_TOSELL_tariff = mep_strategy.calculateTariff(100, TOSELL_USD.ask)
-    sell_TOSELL_tariff = mep_strategy.calculateTariff(100, TOSELL_ARS.bid)
+    buy_TOSELL_tariff = calculateTariff(100, TOSELL_USD.ask, mep_strategy.tariff)
+    sell_TOSELL_tariff = calculateTariff(100, TOSELL_ARS.bid, mep_strategy.tariff)
 
+    # add USD for buy TOSELL
     initial_usd = TOSELL_USD.ask*100 + buy_TOSELL_tariff
     portfolio.depositUSD(initial_usd)
 
@@ -215,18 +215,30 @@ class TestMepStrategy:
     pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
     broker.reset()
     
-    buy_TOBUY_tariff = mep_strategy.calculateTariff(100, TOSELL_ARS.ask)
-    sell_TOBUY_tariff = mep_strategy.calculateTariff(100, TOBUY_USD.bid)
+    # Tariff should be added to the buy and sell
+    buy_TOBUY_tariff = calculateTariff(100, TOBUY_ARS.ask, mep_strategy.tariff)
+    sell_TOBUY_tariff = calculateTariff(100, TOBUY_USD.bid, mep_strategy.tariff)
     
+    # add ARS for buy TOBUY
     initial_ars = TOBUY_ARS.ask*100 + buy_TOBUY_tariff
     portfolio.depositARS(initial_ars)    
 
+    # with ars and parking should be everything ok
     mep_strategy.arbitrage(portfolio, TOSELL_INFO, TOBUY_INFO)
+
+    # calculate returns of selling TOSELL
+    # -> use USD to buy USD based asset (TOSELL)
+    # -> sell USD based asset in ARS
+    # -> use ARS to buy ARS based asset (TOBUY)
+    # -> sell ARS based asset in USD
+    sell_TOSELL_return = TOSELL_ARS.bid*100 - sell_TOSELL_tariff
+    sell_TOBUY_return = TOBUY_USD.bid*100 - sell_TOBUY_tariff
+
     assert broker.sellHistory == [TOSELL_ARS_SYMBOL, TOBUY_USD_SYMBOL]
     assert broker.buyHistory == [TOSELL_USD_SYMBOL, TOBUY_ARS_SYMBOL]
     assert portfolio.assets_position["AL30"] == 0
-    assert portfolio.assets_parking["AL30"] == 0
+    assert portfolio.assets_parking["GD30"] == 0
     assert portfolio.assets_position["GD30"] == 0
-    assert portfolio.ARS == 0
-    assert portfolio.USD == TOBUY_USD.bid*100 - sell_TOBUY_tariff
+    assert portfolio.ARS == sell_TOSELL_return
+    assert portfolio.USD == sell_TOBUY_return
     
