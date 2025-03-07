@@ -60,55 +60,86 @@ class MepStrategy:
     self.minimum_earnings: float = minimum_earnings
     self.volume = volume
     self.mep_dict = mep_dict 
+  def calculateTariff(self, volume: int, price: float):
+    return volume * price * self.tariff
 
-  # The order book object shouldn't be modified by the strategy
-  # The strategy should only read the order book.
-  
-  # def updateOrderBook(self, lastOrderBook: OrderBook):
-  #   self.lastOrderBook = lastOrderBook
-
-  def corrected_mep(self, portfolio: Portfolio, ARS:str, USD:str, symbol: str):
+  def mep(self, portfolio: Portfolio, ARS: str, USD: str, symbol: str):
     T = 1 - self.tariff
     p_ARS = portfolio.order_book.get(ARS)
     p_USD = portfolio.order_book.get(USD)
-    bid = p_ARS.bid / p_USD.ask * (math.pow(T,2))
-    ask = p_ARS.ask / p_USD.bid * (math.pow(T,2))
+    bid = p_ARS.bid / p_USD.ask
+    ask = p_ARS.ask / p_USD.bid
     mep = Price(bid, ask)
     mep.symbol = symbol
     return mep 
 
-  def sellUSD(self, portfolio: Portfolio, tickers: TickersInfo):
-    PRICE_ARS = portfolio.order_book.get(tickers.A_ARS)
-    PRICE_USD = portfolio.order_book.get(tickers.A_USD)
+  def corrected_mep(self, portfolio: Portfolio, ARS:str, USD:str, symbol: str):
+    mep = self.mep(portfolio, ARS, USD, symbol)
+    mep.bid = mep.bid * math.pow(1 - self.tariff, 2)
+    mep.ask = mep.ask * math.pow(1 - self.tariff, 2)
+    return mep
+
+  def sellUSD(self, portfolio: Portfolio, ticker: TickersInfo):
+    PRICE_ARS = portfolio.order_book.get(ticker.symbol_ars)
+    PRICE_USD = portfolio.order_book.get(ticker.symbol_usd)
+
+    buy_tariff = self.calculateTariff(self.volume, PRICE_USD.ask)
+    buy_costs = self.volume * PRICE_USD.ask + buy_tariff
+
+    sell_tariff = self.calculateTariff(self.volume, PRICE_ARS.bid)
+    sell_returns = self.volume * PRICE_ARS.bid - sell_tariff
+
+    if portfolio.USD < buy_costs:
+      raise ValueError(f"Can't sell {self.volume} {ticker.name} assets in USD, because there are not enough USD")
 
     # Buy A assets in USD
-    logging.info(f"Buying {self.volume} {tickers.name} assets in USD")
-    self.broker.buy(tickers.symbol_usd, self.volume, PRICE_USD.bid)
-    portfolio.addAssets(tickers.name, self.volume)
+    logging.info(f"Buying {self.volume} {ticker.name} assets in USD")
+    self.broker.buy(ticker.symbol_usd, self.volume, PRICE_USD.ask)
+    portfolio.addAssets(ticker.name, self.volume)
+    portfolio.removeUSD(buy_costs)
 
     # Sell A assets in ARS
-    logging.info(f"Selling {self.volume} {tickers.A} assets in ARS")
-    self.broker.sell(tickers.symbol_ars, self.volume, PRICE_ARS.ask)
-    portfolio.removeAssets(tickers.name, self.volume)
+    logging.info(f"Selling {self.volume} {ticker.name} assets in ARS")
+    self.broker.sell(ticker.symbol_ars, self.volume, PRICE_ARS.bid)
+    portfolio.depositARS(sell_returns)
+    portfolio.removeAssets(ticker.name, self.volume)
   
   def buyUSD(self, portfolio: Portfolio, tickers: TickersInfo):
     PRICE_ARS = portfolio.order_book.get(tickers.symbol_ars)
     PRICE_USD = portfolio.order_book.get(tickers.symbol_usd)
 
+    buy_tariff = self.calculateTariff(self.volume, PRICE_ARS.ask)
+    buy_costs = self.volume * PRICE_ARS.ask + buy_tariff
+
+    sell_tariff = self.calculateTariff(self.volume, PRICE_USD.bid)
+    sell_returns = self.volume * PRICE_USD.bid - sell_tariff
+
+    if not portfolio.hasParking(tickers.name, self.volume):
+      raise ValueError(f"Can't buy {self.volume} {tickers.name} assets in USD, because there are no parking assets")
+    
+    if portfolio.ARS < buy_costs:
+      raise ValueError(f"Can't buy {self.volume} {tickers.name} assets in USD, because there are not enough ARS")
+
     # Buy B assets in ARS
     logging.info(f"Buying {self.volume} {tickers.name} assets in ARS")
-    self.broker.buy(tickers.B_ARS, self.volume, PRICE_ARS.bid)
-    portfolio.addAssets(tickers.B, self.volume)
+    self.broker.buy(tickers.symbol_ars, self.volume, PRICE_ARS.ask)
+    portfolio.addAssets(tickers.name, self.volume)
+    portfolio.removeARS(buy_costs)
+
     # Sell B assets in USD
-    logging.info(f"Selling {self.volume} {tickers.B} assets in USD")
-    self.broker.sell(tickers.B_USD, self.volume, PRICE_USD.ask)
+    logging.info(f"Selling {self.volume} {tickers.name} assets in USD")
+    self.broker.sell(tickers.symbol_usd, self.volume, PRICE_USD.bid)
+    sell_tariff = self.calculateTariff(self.volume, PRICE_USD.bid)
+    portfolio.depositUSD(sell_returns)
+    
     # Remove the same quantity of B assets and parking
-    logging.info(f"Removing {tickers.B} parking")
-    portfolio.removeParking(tickers.B, self.volume)
-    portfolio.removeAssets(tickers.B,self.volume)
+    logging.info(f"Removing {tickers.name} parking")
+    portfolio.removeParking(tickers.name, self.volume)
+    portfolio.removeAssets(tickers.name,self.volume)
+    return
     
   
-  def arbitrage(self, portfolio: Portfolio, sell_tickers: TickersInfo, buy_tickers):
+  def arbitrage(self, portfolio: Portfolio, sell_tickers: TickersInfo, buy_tickers: TickersInfo):
 
     self.sellUSD(portfolio, sell_tickers)
     self.buyUSD(portfolio, buy_tickers)
