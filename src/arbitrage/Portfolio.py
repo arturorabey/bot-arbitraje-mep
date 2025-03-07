@@ -12,6 +12,14 @@ class Portfolio:
     self.ARS += amount
   def depositUSD(self, amount: int):
     self.USD += amount
+  def removeARS(self, amount: int):
+    if self.ARS < amount:
+      raise ValueError(f"Can't remove {amount} ARS, because there are not enough ARS")
+    self.ARS -= amount
+  def removeUSD(self, amount: int):
+    if self.USD < amount:
+      raise ValueError(f"Can't remove {amount} USD, because there are not enough USD")
+    self.USD -= amount
   def hasParking(self, bondName: str, amount: int):
     if len(self.assets_parking) == 0:
       return False
