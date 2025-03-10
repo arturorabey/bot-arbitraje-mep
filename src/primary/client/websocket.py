@@ -1,5 +1,5 @@
 import json
-from typing import Callable
+from typing import AsyncGenerator, Callable
 from websockets import ClientConnection
 from websockets.asyncio.client import connect
 
@@ -17,6 +17,7 @@ def parse_message(msg):
     Bid = data["marketData"]["BI"][0]["price"]
     Ask = data["marketData"]["OF"][0]["price"]
     price = Price(Bid, Ask, Ticker)
+    return price
 
 def create_subscribe_str(symbols: list[str]):
     products = []
@@ -38,9 +39,9 @@ class WSClient(APIClient):
   ):
     super().__init__(broker)
     self.ws: None | ClientConnection = None
-  async def run(self, symbols: list[str]):
+  async def run(self, symbols: list[str]) -> AsyncGenerator[Price]:
     async with connect() as ws:
-      subscription_string = create_subscribe_str()
+      subscription_string = create_subscribe_str(symbols)
       ws.send(subscription_string)
       self.ws = ws
       async for message in ws:
