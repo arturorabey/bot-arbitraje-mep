@@ -3,11 +3,6 @@ from . import APIClient
 
 import requests
 
-url = {
-  "remarkets": "api.remarkets.primary.com.ar",
-  "veta": "api.veta.xoms.com.ar",
-}
-
 class HTTPClient(APIClient):
   def __init__(self, broker: str):
     super().__init__(broker)

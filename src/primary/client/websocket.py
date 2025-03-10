@@ -1,17 +1,21 @@
 import json
+import logging
 from typing import AsyncGenerator, Callable
-from websockets import ClientConnection
+from websockets import ClientConnection, InvalidURI
 from websockets.asyncio.client import connect
 
-from arbitrage import Price
+from ...arbitrage import Price
 from . import APIClient
+
+LOGGER = logging.getLogger(__name__)
 
 def parse_message(msg):
     data = None
     try:
       data = json.loads(msg)
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as e:
       print("Received non-JSON message")
+      print(e)
     print(data)
     Ticker = data["instrumentId"]["symbol"]
     Bid = data["marketData"]["BI"][0]["price"]
@@ -39,14 +43,22 @@ class WSClient(APIClient):
   ):
     super().__init__(broker)
     self.ws: None | ClientConnection = None
-  async def run(self, symbols: list[str]) -> AsyncGenerator[Price]:
-    async with connect() as ws:
-      subscription_string = create_subscribe_str(symbols)
-      ws.send(subscription_string)
-      self.ws = ws
-      async for message in ws:
-        price = parse_message(message)
-        yield price
+  async def run(self, symbols: list[str]) -> AsyncGenerator[Price, None]:
+    try:
+      async with connect(self.ws_url, additional_headers={"X-Auth-Token": self.token}) as ws:
+        logging.debug("STARTED CONNECTION")
+        self.ws = ws
+        subscription_string = create_subscribe_str(symbols)
+        logging.debug(f"SEND SUBSCRIPTION STRING\n{subscription_string}")
+        await ws.send(subscription_string)
+        logging.debug(f"SENDED SUBSCRIPTION STRING")
+        async for message in ws:
+          logging.debug(f"RECEIVED MESSAGE:\n{message}")
+          price = parse_message(message)
+          yield price
+    except InvalidURI as e:
+      logging.error("Check that you are logged in before running the server")
+      raise e
     
   def stop(self):
     if self.ws == None:

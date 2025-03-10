@@ -8,6 +8,10 @@ import websocket
 from ...arbitrage.Strategies import Price
 from ..creds import loadCreds
 
+url = {
+  "remarkets": "api.remarkets.primary.com.ar",
+  "veta": "api.veta.xoms.com.ar",
+}
 class APIClient:
   def __init__(
       self, 
