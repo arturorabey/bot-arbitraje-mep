@@ -137,44 +137,36 @@ class MepStrategy:
     self.__buy_usd(portfolio, buy_tickers, TOBUY_OPERATION)
     return
   
-  def run(self, portfolio: Portfolio, A: str, B: str):
-    if not self.mep_dict.isInside(A) or not self.mep_dict.isInside(B):
-      raise ValueError("One or both of the given tickers are not in the MEP dictionary.")
+  def calculate_ratio(self, portfolio: Portfolio, SELL_INFO: TickersInfo, BUY_INFO: TickersInfo):
+    SELL_MEP = corrected_mep(portfolio, SELL_INFO.symbol_ars, SELL_INFO.symbol_usd, tariff=self.tariff)
+    BUY_MEP = corrected_mep(portfolio, BUY_INFO.symbol_ars, BUY_INFO.symbol_usd, tariff=self.tariff)
 
-    # --------------------------------- 'A' asset -------------------------------- #
-    # Get tickers in ARS and USD for B
-    A_TICKER_ARS = self.mep_dict.getARS(A)
-    A_TICKER_USD = self.mep_dict.getUSD(A)
-    A_TICKERS_INFO = TickersInfo(A, A_TICKER_USD, A_TICKER_ARS)
-
-    # Get the MEP and assets for A
-    A_MEP = self.corrected_mep(portfolio, A_TICKER_ARS, A_TICKER_USD)
-
-    # --------------------------------- 'B' asset -------------------------------- #
-    # Get the tickers in ARS and USD for B
-    B_TICKER_ARS = self.mep_dict.getARS(B)
-    B_TICKER_USD = self.mep_dict.getUSD(B)
-    B_TICKERS_INFO = TickersInfo(B, B_TICKER_USD, B_TICKER_ARS)
+    ratio = (SELL_MEP.bid / BUY_MEP.ask)
+    return ratio
     
-    # get MEP and assets for B
-    B_MEP = self.corrected_mep(portfolio, B_TICKER_ARS, B_TICKER_USD)
+  def validate_can_run(self, to_sell: str, to_buy: str):
+    if not self.mep_dict.isInside(to_sell) or not self.mep_dict.isInside(to_buy):
+      raise ValueError("One or both of the given tickers are not in the MEP dictionary.")
+  
+  def can_arbitrate(self, portfolio: Portfolio, to_sell, to_buy):
+    ratio = self.calculate_ratio(portfolio, to_sell, to_buy)
+    has_ratio = ratio > 1 + self.minimum_earnings
+    has_parking = portfolio.hasParking(to_sell)
+    return has_parking and has_ratio
+  
+  def run(self, portfolio: Portfolio, to_sell: str, to_buy: str):
+    self.validate_can_run(to_sell, to_buy)
+    SELL_INFO = self.mep_dict.getTickersInfo(to_sell)
+    BUY_INFO = self.mep_dict.getTickersInfo(to_buy)
 
-
-    # --------------------------------- Arbitrage -------------------------------- #
-    T = 1 - self.tariff
-    # buy_B_MEP_ratio = (A_MEP.bid / B_MEP.ask) * (math.pow(T,2))
-    buy_B_MEP_ratio = (A_MEP.bid / B_MEP.ask)
-
-    logging.info(f"Buy {B}/{A} MEP ratio: {buy_B_MEP_ratio}")
-    if buy_B_MEP_ratio > 1 + self.minimum_earnings:
-      if not portfolio.hasParking(A):
-        return
-
-      self.arbitrage(portfolio, A_TICKERS_INFO, B_TICKERS_INFO)
+    if self.can_arbitrate(portfolio, to_sell, to_buy):
+      logging.info(f"Buy {to_buy}/{to_sell}")
+      self.arbitrage(portfolio, SELL_INFO, BUY_INFO)
 
 class MepListStrategy(MepStrategy):
   def __init__(self, *args, **keywargs):
     super(*args, **keywargs)
+    self.last_mep_list: list[Price] = []
     
   def createMepList(self, portfolio: Portfolio, tickers: list[str]):
     mep_list: list[Price] = []
@@ -184,14 +176,28 @@ class MepListStrategy(MepStrategy):
       mep = self.corrected_mep(portfolio, ars, usd, t)
       mep_list.append(mep)
 
+    self.last_mep_list = mep_list
     return mep_list
   
-  def run(self, portfolio, tickers: list[str]):
+  def get_candidates(self, portfolio: Portfolio, tickers: list[str]):
     mep_list: list[Price] = self.createMepList(portfolio, tickers)
     ordered_ask = sorted(mep_list, key=lambda mep: mep.ask)
     ordered_bid = sorted(mep_list, key=lambda mep: mep.bid)
 
-    greatest_ask = ordered_ask[-1]
-    greatest_bid = ordered_bid[0]
-
+    # sell high
+    to_sell = ordered_bid[-1].ticker
+    # buy_low
+    to_buy = ordered_ask[0].ticker
+    return to_sell, to_buy
     
+  def run(self, portfolio: Portfolio, tickers: list[str]):
+
+    to_sell, to_buy = self.get_candidates(portfolio, tickers) 
+    self.validate_can_run(to_sell, to_buy)
+    SELL_INFO = self.mep_dict.getTickersInfo(to_sell)
+    BUY_INFO = self.mep_dict.getTickersInfo(to_buy)
+    if self.can_arbitrate(portfolio, to_sell, to_buy):
+      logging.info(f"Buy {to_buy}/{to_sell}")
+      self.arbitrage(portfolio, SELL_INFO, BUY_INFO)
+    
+    return self.last_mep_list
