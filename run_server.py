@@ -1,0 +1,10 @@
+import asyncio
+from src.Server import run_ws_server
+import logging
+
+format = "%(asctime)s: %(message)s"
+logging.basicConfig(format=format, level=logging.INFO,
+                    datefmt="%H:%M:%S")
+
+if __name__ == "__main__":
+  asyncio.run(run_ws_server())
