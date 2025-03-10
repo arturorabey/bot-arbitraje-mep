@@ -164,16 +164,14 @@ class MepStrategy:
       self.arbitrage(portfolio, SELL_INFO, BUY_INFO)
 
 class MepListStrategy(MepStrategy):
-  def __init__(self, *args, **keywargs):
-    super(*args, **keywargs)
-    self.last_mep_list: list[Price] = []
-    
+  last_mep_list: list[Price] = []
+   
   def createMepList(self, portfolio: Portfolio, tickers: list[str]):
     mep_list: list[Price] = []
     for t in tickers:
       ars = self.mep_dict.getARS(t)
       usd = self.mep_dict.getUSD(t)
-      mep = self.corrected_mep(portfolio, ars, usd, t)
+      mep = corrected_mep(portfolio, ars, usd, t, self.tariff)
       mep_list.append(mep)
 
     self.last_mep_list = mep_list
@@ -190,10 +188,17 @@ class MepListStrategy(MepStrategy):
     to_buy = ordered_ask[0].ticker
     return to_sell, to_buy
     
+  def validate_can_run(self, tickers: list[str]):
+    for t in tickers:
+      if not self.mep_dict.isInside(t):
+        message = f"{t} isn't in the MEP dictionary"
+        logging.error(message)
+        raise ValueError(message)
+    
   def run(self, portfolio: Portfolio, tickers: list[str]):
+    self.validate_can_run(tickers)
 
     to_sell, to_buy = self.get_candidates(portfolio, tickers) 
-    self.validate_can_run(to_sell, to_buy)
     SELL_INFO = self.mep_dict.getTickersInfo(to_sell)
     BUY_INFO = self.mep_dict.getTickersInfo(to_buy)
     if self.can_arbitrate(portfolio, to_sell, to_buy):
