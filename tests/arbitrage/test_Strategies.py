@@ -242,3 +242,17 @@ class TestMepStrategy:
     assert portfolio.ARS == sell_TOSELL_return
     assert portfolio.USD == sell_TOBUY_return
     
+class TestMepListStrategy():
+  def test_init(self):
+    broker = TestBroker()
+    mep_list_strategy = MepListStrategy(
+      broker,
+      tariff = 0.1,
+      minimum_earnings = 0.1,
+      volume = 30
+    )
+    assert isinstance(mep_list_strategy, MepListStrategy)
+    assert isinstance(mep_list_strategy.broker, TestBroker)
+    assert mep_list_strategy.tariff == 0.1
+    assert mep_list_strategy.minimum_earnings == 0.1
+    assert mep_list_strategy.volume == 30
