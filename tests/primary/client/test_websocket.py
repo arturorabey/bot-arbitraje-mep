@@ -12,7 +12,7 @@ def test_parse_message():
       "type": "Md",
       "instrumentId": {
           "marketId": "ROFX",
-          "symbol": "DLR/DIC23"
+          "symbol": "MERV - XMEV - GD29 - CI"
       },
       "marketData": {
           "OF": [
@@ -32,7 +32,7 @@ def test_parse_message():
   """
   LOGGER.info("TEST")
   res = parse_message(msg)
-  assert res.ticker == "DLR/DIC23"
+  assert res.ticker == "GD29"
   assert res.bid == 188
   assert res.ask == 189
 
@@ -51,7 +51,7 @@ async def test_client():
     if count == 3:
       break
     assert price != None
-    assert price.ticker in symbols
+    assert price.ticker in tickers 
     assert price.bid > 0
     assert price.ask > 0
     count += 1
