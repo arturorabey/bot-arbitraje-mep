@@ -1,0 +1,58 @@
+from src.primary.client.websocket import WSClient, parse_message
+import pytest
+
+from src.primary.symbols import SymbolsMannager
+import logging
+
+LOGGER = logging.getLogger(__name__)
+
+def test_parse_message():
+  msg = """
+  {
+      "type": "Md",
+      "instrumentId": {
+          "marketId": "ROFX",
+          "symbol": "DLR/DIC23"
+      },
+      "marketData": {
+          "OF": [
+              {
+                  "price": 189,
+                  "size": 21
+              }
+          ],
+          "BI": [
+              {
+                  "price": 188,
+                  "size": 13
+              }
+          ]
+      }
+  }
+  """
+  LOGGER.info("TEST")
+  res = parse_message(msg)
+  assert res.ticker == "DLR/DIC23"
+  assert res.bid == 188
+  assert res.ask == 189
+
+
+@pytest.mark.asyncio
+async def test_client():
+  sm = SymbolsMannager("veta")
+  tickers = ["AL30","GD30","AL30D"]
+  symbols = [sm.getARSCI(x) for x in tickers]
+  client = WSClient("veta")
+  count = 0
+  LOGGER.info(f"SYMBOS:\n{str(symbols)}")
+  LOGGER.info("Started connection")
+  async for price in client.run(symbols):
+    LOGGER.info(f"Received Price! {price.ticker} {str(price)}")
+    if count == 3:
+      break
+    assert price != None
+    assert price.ticker in symbols
+    assert price.bid > 0
+    assert price.ask > 0
+    count += 1
+  LOGGER.info("Ended connection")
