@@ -4,6 +4,7 @@ from typing import AsyncGenerator, Callable
 from websockets import ClientConnection, InvalidURI
 from websockets.asyncio.client import connect
 
+from ...primary.symbols import extract_ticker
 from ...arbitrage import Price
 from . import APIClient
 
@@ -17,7 +18,8 @@ def parse_message(msg):
       print("Received non-JSON message")
       print(e)
     print(data)
-    Ticker = data["instrumentId"]["symbol"]
+    symbol = data["instrumentId"]["symbol"]
+    Ticker = extract_ticker(symbol)
     Bid = data["marketData"]["BI"][0]["price"]
     Ask = data["marketData"]["OF"][0]["price"]
     price = Price(Bid, Ask, Ticker)
