@@ -3,6 +3,11 @@ import logging
 
 from ..arbitrage.TickersInfo import MEPDictionary
 
+def extract_ticker(symbol: str):
+  # MERV - XMEV - GD29 - CI
+  sym = symbol.split(" - ")
+  return sym[2]
+
 class SymbolsMannager:
   def __init__(self, broker: str):
     self.file_path = f'./instruments/{broker}_instruments.pkl'
@@ -13,6 +18,7 @@ class SymbolsMannager:
     symbols = split_index.to_frame(index=False)
     symbols.columns = ['market', 'exchange', 'ticker', "type"]
     self.symbols = symbols
+  
 
   def get24hs(self, ticker: str):
     # Filter the rows with ticker = "AL30" and type = "24hs"
