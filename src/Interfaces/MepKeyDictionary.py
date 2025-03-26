@@ -6,9 +6,9 @@ class MepKeyInfo:
   ars_ticker: BymaTicker
   usd_ticker: BymaTicker
 
-class MepKeyTranslator:
+class MepKeyDictionary:
   def __init__(self):
-    self.__dict: dict[str, MepKeyInfo] = {}
+    self.__dict: dict[MepKey, MepKeyInfo] = {}
     self.tickers: list[str] = []
   def getARS(self, mep_key:MepKey) -> BymaTicker:
     try:
@@ -24,7 +24,7 @@ class MepKeyTranslator:
     self.__dict[ticker] = MepKeyInfo(ars_ticker, usd_ticker)
     self.tickers.append(ticker)
   def generateSymbolsList(self):
-    symbols_list = []
+    symbols_list: list[BymaTicker] = []
     for t in self.tickers:
       symbols_list.append(self.getARS(t))
       symbols_list.append(self.getUSD(t))
