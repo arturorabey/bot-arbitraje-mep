@@ -1,53 +1,61 @@
+from ..Interfaces import BymaTicker, MepKey
 from .OrderBook import OrderBook
+
+class PositionIncoherence(Exception):
+  """Errors related to assets position"""
 
 class Portfolio:
   def __init__(self):
-    self.assets_position = {}
-    self.assets_parking = {}
+    self.assets_position: dict[BymaTicker | MepKey, int] = {}
+    self.assets_parking: dict[BymaTicker | MepKey, int] = {}
     self.order_book = OrderBook()
-    self.USD = 0
-    self.ARS = 0
+    self.usd = 0
+    self.ars = 0
     # self.BondArbitrage = []
-  def depositARS(self, amount: int):
-    self.ARS += amount
-  def depositUSD(self, amount: int):
-    self.USD += amount
-  def removeARS(self, amount: int):
-    if self.ARS < amount:
+  def depositARS(self, amount: float):
+    self.ars += amount
+  def depositUSD(self, amount: float):
+    self.usd += amount
+  def removeARS(self, amount: float):
+    if self.ars < amount:
       raise ValueError(f"Can't remove {amount} ARS, because there are not enough ARS")
-    self.ARS -= amount
-  def removeUSD(self, amount: int):
-    if self.USD < amount:
+    self.ars -= amount
+  def removeUSD(self, amount: float):
+    if self.usd < amount:
       raise ValueError(f"Can't remove {amount} USD, because there are not enough USD")
-    self.USD -= amount
-  def hasParking(self, bondName: str, amount: int):
+    self.usd -= amount
+  def hasParking(self, ticker: MepKey, amount: int):
     if len(self.assets_parking) == 0:
       return False
-    if not (bondName in self.assets_parking):
+    if not (ticker in self.assets_parking):
       return False
-    if amount > self.assets_parking[bondName]:
+    if not (ticker in self.assets_position):
+      raise PositionIncoherence("There is parking for this asset, but no position")
+    if self.assets_parking[ticker] > self.assets_position[ticker]:
+      raise PositionIncoherence("There is more assets in parking that in position")
+    if amount > self.assets_parking[ticker]:
       return False
     return True
-  def addAssets(self, ticker:str, volume: int):
+  def addAssets(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_position):
       self.assets_position[ticker] = volume
       return
 
     self.assets_position[ticker] += volume
-  def addParking(self, ticker:str, volume: int):
+  def addParking(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_parking):
       self.assets_parking[ticker] = volume
       return
 
     self.assets_parking[ticker] += volume
-  def removeParking(self, ticker:str, volume: int):
+  def removeParking(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_parking):
       raise KeyError(f"Can't remove {volume} bonds from {ticker}, because it's not in the portfolio")
     if self.assets_parking[ticker] <= volume:
       self.assets_parking[ticker] = 0
       return
     self.assets_parking[ticker] -= volume
-  def removeAssets(self, ticker:str, volume: int):
+  def removeAssets(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_position):
       raise KeyError(f"Can't remove {volume} bonds from {ticker}, because it's not in the portfolio")
     if self.assets_position[ticker] <= volume:
