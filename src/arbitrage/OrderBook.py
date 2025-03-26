@@ -1,6 +1,6 @@
 
-from .Price import Price
-
+from .Price import BymaPrice, MepPrice, get_price_id
+from ..Interfaces import BymaTicker, MepKey
 
 class OrderBook:
   """
@@ -9,18 +9,15 @@ class OrderBook:
   running in the current time, just the "cheapest" bid and the "cheapest" ask
   """
   def __init__(self):
-    self.orders = {}
-  def updatePrice(self, ticker:str, price: Price):
-    self.orders[ticker] = price
-  def updateManyPrices(self, tickers: list[str], prices: list[Price]):
-    _len = len(tickers)
-    allSameLength = len(tickers) == len(prices)
-    if not allSameLength:
-      raise TypeError("tickers list, bids list and asks list must be all of the same length")
-    
-    for i in range(0,_len):
-      self.orders[tickers[i]] = prices[i]
-  def get(self, ticker: str) -> Price :
+    self.orders: dict[BymaTicker|MepKey, BymaPrice|MepPrice] = {}
+  def updatePrice(self, price: BymaPrice | MepPrice):
+    id = get_price_id(price)
+    self.orders[id] = price
+  def updateManyPrices(self, prices: list[BymaPrice|MepPrice]):
+    for p in prices:
+      id = get_price_id(p)
+      self.orders[id] = p
+  def get(self, ticker: str) -> BymaPrice | MepPrice :
     return self.orders[ticker]
   def __str__(self):
     res = ""
