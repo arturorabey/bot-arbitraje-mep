@@ -1,5 +1,6 @@
 import pytest
 from src.arbitrage.OrderBook import OrderBook
+from src.arbitrage.Price import BymaPrice, MepPrice
 
 class TestOrderBook:
   def test_init(self):
@@ -7,22 +8,31 @@ class TestOrderBook:
     assert ob.orders == {}
   def test_updatePrice(self):
     ob = OrderBook()
-    ob.updatePrice('ticker', 1)
-    assert ob.orders['ticker'] == 1
+    new_price = BymaPrice(100,100,"A")
+    ob.updatePrice(new_price)
+    assert ob.orders['A'] == new_price
   def test_updateManyPrices(self):
     ob = OrderBook()
+    prices: list[BymaPrice | MepPrice] = [
+      BymaPrice(100,100, "A"),
+      BymaPrice(100,100, "B"),
+      BymaPrice(100,100, "C"),
+    ]
+    ob.updateManyPrices(prices)
+    assert ob.get('A') == prices[0]
+    assert ob.get('B') == prices[1]
+    assert ob.get('C') == prices[2]
 
-    ob.updateManyPrices(['ticker1', 'ticker2'], [1,2])
-    assert ob.get('ticker1') == 1
-    assert ob.get('ticker2') == 2
-
-    ob.updatePrice('ticker1', 3)
-    assert ob.get('ticker1') == 3
-    assert ob.get('ticker2') == 2
+    new_price = BymaPrice(100,200,"B")
+    ob.updatePrice(new_price)
+    assert ob.get("A") == prices[0]
+    assert ob.get("B") == new_price
+    assert ob.get("C") == prices[2]
   def test_get(self):
     ob = OrderBook()
     with pytest.raises(KeyError):
-      assert ob.get('ticker') == 1
+      ob.get('A')
 
-    ob.updatePrice('ticker', 1)
-    assert ob.get('ticker') == 1     
+    new_price = BymaPrice(100,100,"A")
+    ob.updatePrice(new_price)
+    assert ob.get('A') == new_price

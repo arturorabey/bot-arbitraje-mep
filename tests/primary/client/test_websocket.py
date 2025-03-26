@@ -1,4 +1,4 @@
-from src.primary.client.websocket import WSClient, parse_message
+from src.primary.client.websocket import WSClient, parse_message 
 import pytest
 
 from src.primary.symbols import SymbolsMannager
@@ -30,9 +30,9 @@ def test_parse_message():
       }
   }
   """
-  LOGGER.info("TEST")
   res = parse_message(msg)
-  assert res.ticker == "GD29"
+  assert res is not None
+  assert res.byma_ticker == "GD29"
   assert res.bid == 188
   assert res.ask == 189
 
@@ -47,11 +47,12 @@ async def test_client():
   LOGGER.info(f"SYMBOS:\n{str(symbols)}")
   LOGGER.info("Started connection")
   async for price in client.run(symbols):
-    LOGGER.info(f"Received Price! {price.ticker} {str(price)}")
+    assert price is not None
+    LOGGER.info(f"Received Price! {price.byma_ticker} {str(price)}")
     if count == 3:
       break
     assert price != None
-    assert price.ticker in tickers 
+    assert price.byma_ticker in tickers 
     assert price.bid > 0
     assert price.ask > 0
     count += 1

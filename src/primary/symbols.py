@@ -1,8 +1,6 @@
 import pandas as pd
 import logging
 
-from ..arbitrage.TickersInfo import MEPDictionary
-
 def extract_ticker(symbol: str):
   # MERV - XMEV - GD29 - CI
   sym = symbol.split(" - ")

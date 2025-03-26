@@ -1,11 +1,3 @@
-import json
-import logging
-from typing import Callable, Optional
-
-import requests
-import websocket
-
-from ...arbitrage.Strategies import Price
 from ..creds import loadCreds
 
 url = {

@@ -1,5 +1,5 @@
 import pytest
-from src.Interfaces.MepKeyDictionary import MepKeyTranslator, MepKeyInfo
+from src.Interfaces.MepKeyDictionary import MepKeyDictionary, MepKeyInfo
 
 class TestMepKeyTranslator:
   def test_init(self):
@@ -9,23 +9,23 @@ class TestMepKeyTranslator:
   
 class TestMEPDictionary:
   def test_init(self):
-    mepd = MepKeyTranslator()
+    mepd = MepKeyDictionary()
     assert mepd.tickers == []
   def test_add(self):
-    mepd = MepKeyTranslator()
+    mepd = MepKeyDictionary()
     mepd.add('ticker', 'ARS', 'USD')
     assert mepd.getARS('ticker') == 'ARS'
     assert mepd.getUSD('ticker') == 'USD'
   def test_getARS(self):
-    mepd = MepKeyTranslator()
+    mepd = MepKeyDictionary()
     with pytest.raises(KeyError):
       mepd.getARS('ticker')
   def test_generateSymbolsList(self):
-    mepd = MepKeyTranslator()
+    mepd = MepKeyDictionary()
     mepd.add('ticker', 'ARS', 'USD')
     assert mepd.generateSymbolsList() == ['ARS', 'USD']
   
   def test_isInside(self):
-    mepd = MepKeyTranslator()
+    mepd = MepKeyDictionary()
     mepd.add('ticker', 'ARS', 'USD')
     assert mepd.isInside('ticker') == True

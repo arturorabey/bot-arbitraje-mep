@@ -1,5 +1,5 @@
 import pytest
-from src.arbitrage import OrderBook
+from src.arbitrage.OrderBook import OrderBook
 from src.arbitrage.Portfolio import Portfolio
 
 class TestPortfolio:
@@ -7,17 +7,17 @@ class TestPortfolio:
     p = Portfolio()
     assert p.assets_position == {}
     assert p.assets_parking == {}
-    assert type(p.order_book ) == type(OrderBook())
-    assert p.ARS == 0
-    assert p.USD == 0
+    assert isinstance(p.order_book, OrderBook)
+    assert p.ars == 0
+    assert p.usd == 0
   def test_depositARS(self):
     p = Portfolio()
     p.depositARS(100)
-    assert p.ARS == 100
+    assert p.ars == 100
   def test_depositUSD(self):
     p = Portfolio()
     p.depositUSD(100)
-    assert p.USD == 100
+    assert p.usd == 100
   def test_addAssets(self):
     p = Portfolio()
     p.addAssets('ticker', 100)

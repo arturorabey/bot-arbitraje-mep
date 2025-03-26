@@ -125,8 +125,8 @@ portfolio.order_book.updateManyPrices(list,prices)
 # -------------------- Connection between socket and table ------------------- #
 
 def on_price(price: Price):
-  logging.info("On Price: %s", price.ticker)
-  portfolio.order_book.updatePrice(price.ticker, price)
+  logging.info("On Price: %s", price.id)
+  portfolio.order_book.updatePrice(price.id, price)
   arbitrage.run(portfolio, A, B)
   arbitrage.run(portfolio, B, A)
   

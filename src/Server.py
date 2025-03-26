@@ -72,7 +72,7 @@ async def price_handler():
   
   client = WSClient("veta")
   async for price in client.run(symbols_list):
-    portfolio.order_book.updatePrice(price.ticker, price)
+    portfolio.order_book.updatePrice(price.id, price)
     loop = asyncio.get_running_loop()
     mep_list = mep_list_strategy.last_mep_list
     try:
@@ -83,8 +83,8 @@ async def price_handler():
     response: Response = {
       "mep_list":mep_list, 
       "orders_list": orders_list, 
-      "ars": portfolio.ARS, 
-      "usd": portfolio.USD
+      "ars": portfolio.ars, 
+      "usd": portfolio.usd
     }
     yield response
 
@@ -92,7 +92,7 @@ async def ws_server(response_yield_future: AsyncGenerator[Response, None]):
   async def connection_handler(ws: ServerConnection):
     logging.info("new connection")
     async for res in response_yield_future:
-      ws.send(json.dumps(res))
+      await ws.send(json.dumps(res))
   
   async with serve(connection_handler, "", 8000) as server:
     logging.info("Server up!")

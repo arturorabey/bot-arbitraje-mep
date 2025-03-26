@@ -1,35 +1,38 @@
 import json
 import logging
-from typing import AsyncGenerator, Callable
-from websockets import ClientConnection, InvalidURI
+from typing import AsyncGenerator 
+from websockets import ClientConnection, Data, InvalidURI
 from websockets.asyncio.client import connect
 
 from ...primary.symbols import extract_ticker
-from ...arbitrage import Price
+from ...arbitrage.Price import BymaPrice
+from ...Interfaces import PrimarySymbol
 from . import APIClient
 
 LOGGER = logging.getLogger(__name__)
 
-def parse_message(msg):
+def parse_message(msg: Data):
     data = None
     try:
       data = json.loads(msg)
     except json.JSONDecodeError as e:
       print("Received non-JSON message")
       print(e)
-    print(data)
+    
+    if data == None:
+      return None
     symbol = data["instrumentId"]["symbol"]
     Ticker = extract_ticker(symbol)
     Bid = data["marketData"]["BI"][0]["price"]
     Ask = data["marketData"]["OF"][0]["price"]
-    price = Price(Bid, Ask, Ticker)
+    price = BymaPrice(Bid, Ask, Ticker)
     return price
 
-def create_subscribe_str(symbols: list[str]):
+def create_subscribe_str(symbols: list[PrimarySymbol]) -> str:
     products = []
     for symbol in symbols:
-      products.append({"symbol": symbol, "marketId": "ROFX"})
-    message = {
+      products.append({"symbol": symbol, "marketId": "ROFX"}) # type: ignore
+    message = { # type: ignore
       "type": "smd",
       "level": 1,
       "entries": ["OF", "BI"],
@@ -45,7 +48,7 @@ class WSClient(APIClient):
   ):
     super().__init__(broker)
     self.ws: None | ClientConnection = None
-  async def run(self, symbols: list[str]) -> AsyncGenerator[Price, None]:
+  async def run(self, symbols: list[str]) -> AsyncGenerator[BymaPrice | None, None]:
     try:
       async with connect(self.ws_url, additional_headers={"X-Auth-Token": self.token}) as ws:
         logging.debug("STARTED CONNECTION")
@@ -62,7 +65,6 @@ class WSClient(APIClient):
       logging.error("Check that you are logged in before running the server")
       raise e
     
-  def stop(self):
-    if self.ws == None:
-      pass
-    self.ws.close()
+  async def stop(self):
+    if self.ws is not None:
+        await self.ws.close()
