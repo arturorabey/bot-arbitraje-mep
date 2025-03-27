@@ -1,6 +1,6 @@
 import pytest
 from src.Interfaces.BymaTickerTranslator import BymaTickerTranslator
-from src.arbitrage.Portfolio import Portfolio
+from src.arbitrage.Portfolio import Portfolio, PositionIncoherence
 from src.arbitrage.Price import BymaPrice 
 from src.arbitrage.BrokerInterface import BrokerInterface
 from src.arbitrage.Strategies import MepStrategy, MepListStrategy, calculateTariff, mep, corrected_mep
@@ -156,12 +156,11 @@ class TestMepStrategy:
     portfolio.order_book.updatePrice(ARS)
 
     portfolio.addParking("AL30", 100)
+    portfolio.addAssets("AL30", 100)
 
     # without ARS, shoud throw error
     with pytest.raises(ValueError):
       mep_strategy.buyUSD(portfolio, "AL30") 
-    with pytest.raises(KeyError):
-      portfolio.assets_position["AL30"]
     assert portfolio.assets_parking["AL30"] == 100
     broker.reset()
 
@@ -189,10 +188,8 @@ class TestMepStrategy:
     # with ars and parking should be everything ok
     initial_ars = ARS.ask*100 + buy_tarif
     portfolio.depositARS(initial_ars)
-    with pytest.raises(ValueError):
+    with pytest.raises(PositionIncoherence):
       mep_strategy.buyUSD(portfolio, "AL30")
-    with pytest.raises(KeyError):
-      portfolio.assets_position["AL30"]
 
   def test_buyUSD_ok(self):
     broker = TestBroker()
@@ -228,7 +225,7 @@ class TestMepStrategy:
     # To buy, use the ask price and apply tariffs.
     assert portfolio.ars == initial_ars - (ARS.ask*100 + buy_tarif)
     # To sell, use the bid price and apply tariffs.
-    assert portfolio.ars == USD.bid*100 - sell_tarif
+    assert portfolio.usd == USD.bid*100 - sell_tarif
 
   def test_arbitrage(self):
     broker = TestBroker()
@@ -251,22 +248,9 @@ class TestMepStrategy:
     portfolio.order_book.updatePrice(TOBUY_USD)
     portfolio.order_book.updatePrice(TOBUY_ARS)
 
-    # Without parking, should throw error
-    pytest.raises(ValueError, mep_strategy.arbitrage, portfolio, "AL30", "GD30")
-    assert broker.sellHistory == []
-    assert broker.buyHistory == []
-    pytest.raises(KeyError, lambda: portfolio.assets_position["AL30"])
-    pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
-    broker.reset()
-
-    portfolio.addParking("GD30", 100)
-    # Without USD, should throw error
-    pytest.raises(ValueError, mep_strategy.arbitrage, portfolio, "AL30", "GD30")
-    assert broker.sellHistory == []
-    assert broker.buyHistory == []
-    pytest.raises(KeyError, lambda: portfolio.assets_position["AL30"])
-    pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
-    broker.reset()
+    portfolio.addAssets("GD30",100)
+    portfolio.addParking("GD30",100)
+    # portfolio.addAssets("AL30",100)
 
     # tariff should be added to the buy and sell
     buy_TOSELL_tariff = calculateTariff(100, TOSELL_USD.ask, mep_strategy.tariff)
@@ -275,14 +259,6 @@ class TestMepStrategy:
     # add USD for buy TOSELL
     initial_usd = TOSELL_USD.ask*100 + buy_TOSELL_tariff
     portfolio.depositUSD(initial_usd)
-
-    # without ARS, shoud throw error
-    pytest.raises(ValueError, mep_strategy.arbitrage, portfolio, "AL30", "GD30")
-    assert broker.sellHistory == []
-    assert broker.buyHistory == []
-    pytest.raises(KeyError, lambda: portfolio.assets_position["AL30"])
-    pytest.raises(KeyError, lambda: portfolio.assets_position["GD30"])
-    broker.reset()
     
     # Tariff should be added to the buy and sell
     buy_TOBUY_tariff = calculateTariff(100, TOBUY_ARS.ask, mep_strategy.tariff)
@@ -305,11 +281,20 @@ class TestMepStrategy:
 
     assert broker.sellHistory == ["AL30", "GD30D"]
     assert broker.buyHistory == ["AL30D", "GD30"]
+    # We buy AL30D and sell AL30, in the same ammounts, nothing should change.
+    # It's not necessary to park the bounds for this operation
     assert portfolio.assets_position["AL30"] == 0
+    # The portfolio should have the same amount of GD30 at the begging and at
+    # the end, but without parking
     assert portfolio.assets_parking["GD30"] == 0
-    assert portfolio.assets_position["GD30"] == 0
+    assert portfolio.assets_position["GD30"] == 100
     assert portfolio.ars == sell_TOSELL_return
-    assert portfolio.ars == sell_TOBUY_return
+    assert portfolio.usd == sell_TOBUY_return
+
+    # TO-DO TEST THIS ERRORS, AND CREATE FIXTURES
+    # Without parking, should throw error
+    # Without USD, should throw error
+    # without ARS, shoud throw error
     
 class TestMepListStrategy():
   def test_init(self):

@@ -1,6 +1,6 @@
 import pytest
 from src.arbitrage.OrderBook import OrderBook
-from src.arbitrage.Portfolio import Portfolio
+from src.arbitrage.Portfolio import Portfolio, PositionIncoherence
 
 class TestPortfolio:
   def test_init(self):
@@ -29,7 +29,9 @@ class TestPortfolio:
     p = Portfolio()
     assert p.hasParking('ticker', 100) == False
     p.addParking('ticker', 100)
-    assert p.hasParking('ticker', 100) == True
+    with pytest.raises(PositionIncoherence):
+      p.hasParking('ticker', 100)
+    p.addAssets('ticker',100)
     assert p.hasParking('ticker', 101) == False
   def test_removeAssets(self):
     p = Portfolio()
