@@ -1,5 +1,4 @@
 import logging
-import math
 
 from ..Interfaces.MepKeyDictionary import MepKeyDictionary
 from ..Interfaces import MepKey, get_ars_ticker, get_usd_ticker
@@ -20,8 +19,10 @@ def mep(portfolio: Portfolio, mep_key: MepKey, tariff: float):
 
 def corrected_mep(portfolio: Portfolio, mep_key: MepKey, tariff: float):
   _mep = mep(portfolio, mep_key, tariff)
-  _mep.bid = _mep.bid * math.pow(1 - tariff, 2)
-  _mep.ask = _mep.ask * math.pow(1 - tariff, 2)
+  tariff_bid = (1-tariff)/(1+tariff)
+  tariff_ask = (1+tariff)/(1-tariff)
+  _mep.bid = _mep.bid * tariff_bid
+  _mep.ask = _mep.ask * tariff_ask
   return _mep
 
 class SellOperationParams:
