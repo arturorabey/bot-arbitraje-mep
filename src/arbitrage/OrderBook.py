@@ -2,18 +2,21 @@
 from .Price import BymaPrice, MepPrice, get_price_id
 from ..Interfaces import BymaTicker, MepKey
 
+type ListPrice = list[BymaPrice] | list[MepPrice] | list[BymaPrice | MepPrice]
+# type DictPrice = dict[BymaTicker, BymaPrice] | dict[MepKey, MepPrice] | dict[MepKey|BymaPrice, MepPrice|BymaPrice]
 class OrderBook:
   """
   The order book contains the last head of the bid and ask orders of a ticker.
   Doesn't hold an "Historic", and doesn't know the different orders that are
   running in the current time, just the "cheapest" bid and the "cheapest" ask
   """
+  # OJO! ESTO SOLO DEBE RECIBIR BymaPrice. ¿No?
   def __init__(self):
     self.orders: dict[BymaTicker|MepKey, BymaPrice|MepPrice] = {}
   def updatePrice(self, price: BymaPrice | MepPrice):
     id = get_price_id(price)
     self.orders[id] = price
-  def updateManyPrices(self, prices: list[BymaPrice|MepPrice]):
+  def updateManyPrices(self, prices: ListPrice):
     for p in prices:
       id = get_price_id(p)
       self.orders[id] = p

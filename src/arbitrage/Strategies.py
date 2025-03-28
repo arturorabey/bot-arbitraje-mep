@@ -164,7 +164,7 @@ class MepStrategy:
 class MepListStrategy(MepStrategy):
   last_mep_list: list[MepPrice] = []
    
-  def createMepList(self, portfolio: Portfolio, mep_keys: list[MepKey]):
+  def create_mep_list(self, portfolio: Portfolio, mep_keys: list[MepKey]):
     mep_list: list[MepPrice] = []
     for key in mep_keys:
       mep = corrected_mep(portfolio, key, self.tariff)
@@ -174,7 +174,7 @@ class MepListStrategy(MepStrategy):
     return mep_list
   
   def get_candidates(self, portfolio: Portfolio, mep_keys: list[MepKey]):
-    mep_list: list[MepPrice] = self.createMepList(portfolio, mep_keys)
+    mep_list: list[MepPrice] = self.create_mep_list(portfolio, mep_keys)
     ordered_ask = sorted(mep_list, key=lambda mep: mep.ask)
     ordered_bid = sorted(mep_list, key=lambda mep: mep.bid)
 

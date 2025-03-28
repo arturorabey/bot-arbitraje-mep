@@ -1,10 +1,11 @@
 import pytest
 from src.Interfaces.BymaTickerTranslator import BymaTickerTranslator
 from src.arbitrage.Portfolio import Portfolio, PositionIncoherence
-from src.arbitrage.Price import BymaPrice 
+from src.arbitrage.Price import BymaPrice, MepPrice 
 from src.arbitrage.BrokerInterface import BrokerInterface
 from src.arbitrage.Strategies import MepStrategy, MepListStrategy, calculateTariff, mep, corrected_mep
 from src.Interfaces.MepKeyDictionary import MepKeyDictionary
+import numpy as np
 
 class TestBroker(BrokerInterface):
   def __init__(self):
@@ -296,6 +297,28 @@ class TestMepStrategy:
     # Without USD, should throw error
     # without ARS, shoud throw error
     
+type MepList = list[MepPrice]
+
+def is_permutation(l1:MepList, l2:MepList):
+  if (len(l1) != len(l2)):
+    return False
+  for e in l1:
+    if not e in l2:
+      return False
+  return True
+
+def mep_list_to_ask_list(l1: MepList):
+  ask_list: list[float] = []
+  for e in l1:
+    ask_list.append(e.ask)
+  return ask_list
+
+def mep_list_to_bid_list(l1: MepList):
+  bid_list: list[float] = []
+  for e in l1:
+    bid_list.append(e.bid)
+  return bid_list
+
 class TestMepListStrategy():
   def test_init(self):
     broker = TestBroker()
@@ -311,3 +334,77 @@ class TestMepListStrategy():
     assert mep_list_strategy.tariff == 0.1
     assert mep_list_strategy.minimum_earnings == 0.1
     assert mep_list_strategy.volume == 30
+  def test_create_mep_list(self):
+    broker = TestBroker()
+    mep_list_strategy = MepListStrategy(
+      broker,
+      tariff = 0.1,
+      minimum_earnings = 0.1,
+      volume = 30,
+      mep_dict=MepKeyDictionary()
+    )
+    portfolio = Portfolio()
+    mep_keys = ["AL30","AL45","AL29"]
+    
+    list_ars = [
+      BymaPrice(1000,1100,"AL30"),
+      BymaPrice(900,1200,"AL45"),
+      BymaPrice(800,1300,"AL29")
+    ]
+    list_usd = [
+      BymaPrice(100,110,"AL30D"),
+      BymaPrice(90,120,"AL45D"),
+      BymaPrice(80,130,"AL29D"),
+    ]
+    price_list = list_ars + list_usd
+    portfolio.order_book.updateManyPrices(price_list)
+
+    expected_elements: MepList = []
+    for k in mep_keys:
+      expected_elements.append(corrected_mep(portfolio, k, 0.1))
+
+    list = mep_list_strategy.create_mep_list(portfolio, mep_keys)
+
+    assert is_permutation(list, expected_elements)
+    
+  def test_get_candidates(self):
+    broker = TestBroker()
+    mep_list_strategy = MepListStrategy(
+      broker,
+      tariff = 0.1,
+      minimum_earnings = 0.1,
+      volume = 30,
+      mep_dict=MepKeyDictionary()
+    )
+    portfolio = Portfolio()
+    mep_keys = ["AL30","AL45","AL29"]
+    
+    list_ars = [
+      BymaPrice(1000,1100,"AL30"),
+      BymaPrice(900,1200,"AL45"),
+      BymaPrice(800,1300,"AL29")
+    ]
+    list_usd = [
+      BymaPrice(100,110,"AL30D"),
+      BymaPrice(90,120,"AL45D"),
+      BymaPrice(80,130,"AL29D"),
+    ]
+    price_list = list_ars + list_usd
+    portfolio.order_book.updateManyPrices(price_list)
+
+    mep_list = mep_list_strategy.create_mep_list(portfolio, mep_keys)
+    
+    to_sell, to_buy = mep_list_strategy.get_candidates(portfolio, mep_keys)
+    TO_SELL = corrected_mep(portfolio, to_sell, 0.1)
+    TO_BUY = corrected_mep(portfolio, to_buy, 0.1)
+
+    ask_list = np.array(mep_list_to_ask_list(mep_list))
+    bid_list = np.array(mep_list_to_bid_list(mep_list))
+    
+    assert TO_SELL.bid == bid_list.max()
+    assert TO_BUY.ask == ask_list.min()
+
+
+    
+  # def test_arbitrage(self):
+  #   pass
