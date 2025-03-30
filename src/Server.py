@@ -6,7 +6,9 @@ from websockets import ServerConnection
 from websockets.asyncio.server import serve
 
 from src.arbitrage.Strategies import MepListStrategy
-from src.arbitrage import Portfolio, BrokerInterface, Price, OrderBook
+from src.arbitrage.Price import MepPrice 
+from src.arbitrage.Portfolio import Portfolio
+from src.arbitrage.BrokerInterface import BrokerInterface
 from src.primary import symbols
 from src.primary.client.websocket import WSClient
 
@@ -15,7 +17,7 @@ class OrderRow(TypedDict):
   action: str
   quantity: int
   price: float
-  amount: float
+  cost: float
 class FakeBroker(BrokerInterface):
   def __init__(self):
     self.orders_list: list[OrderRow] = []
@@ -44,7 +46,7 @@ class FakeBroker(BrokerInterface):
 
 # type ClientResponse = dict[]
 class Response(TypedDict):
-  mep_list: list[Price]
+  mep_list: list[MepPrice]
   orders_list: list[OrderRow]
   ars: float
   usd: float
@@ -53,11 +55,11 @@ async def price_handler():
   sm = symbols.SymbolsMannager("veta")
   broker = FakeBroker()
 
-  tickers_list = []
+  subscribe_tickers_list = []
   with open('./tickers.txt', 'r') as file:
-    tickers_list = [line.strip() for line in file.readlines()]
-  mep_dict = sm.createCIMepDict(tickers_list)
-  symbols_list = mep_dict.generateSymbolsList()
+    subscribe_tickers_list = [line.strip() for line in file.readlines()]
+  mep_dict = sm.createCIMepDict(subscribe_tickers_list)
+  subscribe_symbols_list = mep_dict.generateSymbolsList()
 
   mep_list_strategy = MepListStrategy(
     broker,
@@ -71,9 +73,17 @@ async def price_handler():
   portfolio.depositUSD(1_000)
   
   client = WSClient("veta")
-  async for price in client.run(symbols_list):
-    portfolio.order_book.updatePrice(price.id, price)
+  async for price in client.run(subscribe_symbols_list):
+    if price is None:
+      continue
+    
+    portfolio.order_book.updatePrice(price)
+    
+    if portfolio.order_book.count() < 2:
+      continue
+
     loop = asyncio.get_running_loop()
+    tickers_list = portfolio.order_book.get_ticker_lists()
     mep_list = mep_list_strategy.last_mep_list
     try:
       mep_list = await loop.run_in_executor(None, mep_list_strategy.run, portfolio, tickers_list)

@@ -1,7 +1,12 @@
 import pandas as pd
 import logging
 
-def extract_ticker(symbol: str):
+from src.Interfaces import BymaTicker
+from src.Interfaces.MepKeyDictionary import MepKeyDictionary
+
+type PrimarySymbol = str
+
+def extract_ticker(symbol: PrimarySymbol):
   # MERV - XMEV - GD29 - CI
   sym = symbol.split(" - ")
   return sym[2]
@@ -18,7 +23,7 @@ class SymbolsMannager:
     self.symbols = symbols
   
 
-  def get24hs(self, ticker: str):
+  def get24hs(self, ticker: BymaTicker):
     # Filter the rows with ticker = "AL30" and type = "24hs"
     filtered_rows = self.symbols[(self.symbols['ticker'] == ticker) & (self.symbols['type'] == '24hs')]
     res = ""
@@ -31,7 +36,7 @@ class SymbolsMannager:
       raise ValueError(f"No rows found for ticker = '{ticker}' and type = '24hs'")
     return res
 
-  def getCI(self, ticker: str):
+  def getCI(self, ticker: BymaTicker):
     # Filter the rows with ticker = "AL30" and type = "CI"
     filtered_rows = self.symbols[(self.symbols['ticker'] == ticker) & (self.symbols['type'] == 'CI')]
     res = ""
@@ -44,35 +49,35 @@ class SymbolsMannager:
       raise ValueError(f"No rows found for ticker = '{ticker}' and type = 'CI'")
     return res
 
-  def getARS24hs(self, ticker:str):
+  def getARS24hs(self, ticker:BymaTicker):
     return self.get24hs(ticker)
 
-  def getUSD24hs(self, ticker:str):
+  def getUSD24hs(self, ticker:BymaTicker):
     return self.get24hs(f"{ticker}D")
 
-  def getARSCI(self, ticker:str):
+  def getARSCI(self, ticker:BymaTicker):
     return self.getCI(ticker)
 
-  def getUSDCI(self, ticker:str):
+  def getUSDCI(self, ticker:BymaTicker):
     return self.getCI(f"{ticker}D")
 
-  def createCITable(self, tickers: list[str]):
-    USD = []
-    ARS = []
-    new_tickets = []
+  def createCITable(self, tickers: list[BymaTicker]):
+    USD: list[BymaTicker] = []
+    ARS: list[BymaTicker] = []
+    # new_tickets: = []
     for t in tickers:
       try:
         USD.append(self.getUSDCI(t))
         ARS.append(self.getARSCI(t))
-        new_tickets.append(t)
+        # new_tickets.append(t)
       except ValueError as e:
         logging.error(e)
 
-    df = pd.DataFrame({"tickers": new_tickets, "USD": USD, "ARS": ARS})
+    df = pd.DataFrame({"tickers": tickers, "USD": USD, "ARS": ARS})
     return df
-  def create24hsTable(self, tickers: list[str]):
-    USD = []
-    ARS = []
+  def create24hsTable(self, tickers: list[BymaTicker]):
+    USD: list[BymaTicker] = []
+    ARS: list[BymaTicker] = []
     for t in tickers:
       USD.append(self.getUSD24hs(t))
       ARS.append(self.getARS24hs(t))
@@ -80,9 +85,9 @@ class SymbolsMannager:
     df = pd.DataFrame({"tickers": tickers, "USD": USD, "ARS": ARS})
     return df
 
-  def createCIMepDict(self, tickers: list[str]):
+  def createCIMepDict(self, tickers: list[BymaTicker]):
     df = self.createCITable(tickers)
-    mep_dict = MEPDictionary()
-    for i, row in df.iterrows():
-      mep_dict.add(row['tickers'], row['ARS'], row['USD'])
+    mep_dict = MepKeyDictionary()
+    for i, row in df.iterrows(): # type: ignore
+      mep_dict.add(row['tickers'], row['ARS'], row['USD']) # type: ignore
     return mep_dict

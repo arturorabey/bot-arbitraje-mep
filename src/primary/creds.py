@@ -1,6 +1,6 @@
 import yaml
 
-def loadCreds(env = "remarkets"):
+def loadCreds(env:str = "remarkets"):
   """Carga las credenciales en credenciales_primary.yml
 
   Returns:

@@ -13,6 +13,10 @@ class OrderBook:
   # OJO! ESTO SOLO DEBE RECIBIR BymaPrice. ¿No?
   def __init__(self):
     self.orders: dict[BymaTicker|MepKey, BymaPrice|MepPrice] = {}
+  def count(self):
+    return len(self.orders.keys())
+  def get_ticker_lists(self):
+    return list(self.orders.keys())
   def updatePrice(self, price: BymaPrice | MepPrice):
     id = get_price_id(price)
     self.orders[id] = price
