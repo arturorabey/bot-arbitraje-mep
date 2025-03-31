@@ -1,3 +1,7 @@
+import sys
+import os
+# Agrega la raíz del proyecto al path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 from src.Interfaces.BymaTickerTranslator import BymaTickerTranslator
 import pandas as pd
 

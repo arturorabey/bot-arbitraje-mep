@@ -1,3 +1,9 @@
+import sys
+import os
+# Agrega la raíz del proyecto al path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
+
+
 import pytest
 from src.arbitrage.OrderBook import OrderBook
 from src.arbitrage.Portfolio import Portfolio, PositionIncoherence
