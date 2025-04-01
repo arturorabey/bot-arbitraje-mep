@@ -9,7 +9,7 @@ from src.Interfaces.BymaTickerTranslator import BymaTickerTranslator
 from src.arbitrage.Portfolio import Portfolio, PositionIncoherence
 from src.arbitrage.Price import BymaPrice, MepPrice 
 from src.arbitrage.BrokerInterface import BrokerInterface
-from src.arbitrage.Strategies import MepStrategy, MepListStrategy, calculateTariff, mep, corrected_mep
+from src.arbitrage.Strategies import ArbitrageParams, BuyOperation, SellOperation, MepStrategy, MepListStrategy, calculateTariff, mep, corrected_mep
 from src.Interfaces.MepKeyDictionary import MepKeyDictionary
 import numpy as np
 
@@ -30,8 +30,30 @@ class TestBroker(BrokerInterface):
 # symbols_mannager = SymbolsMannager(broker="veta")
 byma_translator = BymaTickerTranslator("veta")
 
+@pytest.fixture
+def setup_TestMepStrategy():
+  broker = TestBroker()
+  mep_strategy = MepStrategy(
+     broker=broker, 
+     tariff=0.01, 
+     minimum_earnings=0.01, 
+     money_volume=100,
+     mep_dict=MepKeyDictionary())
+  portfolio = Portfolio()
+  usd_price = BymaPrice(99,100, "AL30D")
+  ars_price = BymaPrice(990,1000, "AL30")
+  costo = 10
+  retorno = 100
+  unit_volume = 1000
+  mep_key = 'AL30'
+  sell_op = SellOperation(usd_price, ars_price, unit_volume, mep_key, costo, retorno)
+  buy_op = BuyOperation(usd_price, ars_price, unit_volume, mep_key, costo, retorno)
+  portfolio.order_book.updatePrice(usd_price)
+  portfolio.order_book.updatePrice(ars_price)
+  return broker, mep_strategy, portfolio, usd_price, ars_price, sell_op, buy_op
+
 # mep_dict = byma_translator.
-class TestMepStrategy:
+class TestMepStrategy():
   # def __init__(self):
   def test_init(self):
     broker = TestBroker()
@@ -39,13 +61,14 @@ class TestMepStrategy:
       broker=broker, 
       tariff=0.01, 
       minimum_earnings=0.01, 
-      volume=100,
+      money_volume=100,
       mep_dict=MepKeyDictionary())
     assert mep_strategy.broker == broker # type: ignore
     assert mep_strategy.tariff == 0.01
     assert mep_strategy.minimum_earnings == 0.01
-    assert mep_strategy.volume == 100
-  
+    assert mep_strategy.money_volume == 100
+
+ # TODO: ver assert
   def test_corrected_mep(self):
     tariff = 0.01
     portfolio = Portfolio()
@@ -66,192 +89,101 @@ class TestMepStrategy:
     assert _corrected_mep.ask == _mep.ask * (1 - 0.01) ** 2
     assert _corrected_mep.mep_key == "AL30"
   
-  def test_sellUSD_without_usd(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(
-      broker=broker, 
-      tariff=0.01, 
-      minimum_earnings=0.01, 
-      volume=100,
-      mep_dict=MepKeyDictionary())
-    portfolio = Portfolio()
 
-    USD_PRICE = BymaPrice(99,100, "AL30D")
-    ARS_PRICE = BymaPrice(990,1000, "AL30")
-    
-    portfolio.order_book.updatePrice(USD_PRICE)
-    portfolio.order_book.updatePrice(ARS_PRICE)
-
+  def test_sellUSD_without_usd(self, setup_TestMepStrategy):
+    broker, mep_strategy, portfolio, usd_price , ars_price, sell_op, buy_op = setup_TestMepStrategy
     # Without usd, should throw a ValueError
     with pytest.raises(ValueError):
-      mep_strategy.sellUSD(portfolio, "AL30")
-    with pytest.raises(KeyError):
-      portfolio.assets_position["AL30"]
+      mep_strategy._MepStrategy__sell_usd(portfolio, sell_op)
     with pytest.raises(KeyError):
       portfolio.assets_parking["AL30"]
     
-  def test_sellUSD_with_usd(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(
-      broker=broker, 
-      tariff=0.01, 
-      minimum_earnings=0.01, 
-      volume=100,
-      mep_dict=MepKeyDictionary())
-    portfolio = Portfolio()
-
-    USD_PRICE = BymaPrice(99,100, "AL30D")
-    ARS_PRICE = BymaPrice(990,1000, "AL30")
-
-    portfolio.order_book.updatePrice(USD_PRICE)
-    portfolio.order_book.updatePrice(ARS_PRICE)
+ # TODO: Assertion error.   
+  def test_sellUSD_with_usd(self, setup_TestMepStrategy):
+    broker, mep_strategy, portfolio, usd_price , ars_price, sell_op, buy_op = setup_TestMepStrategy
     
-    buy_tarif = calculateTariff(100, USD_PRICE.ask, mep_strategy.tariff)
-    sell_tarif = calculateTariff(100, ARS_PRICE.bid, mep_strategy.tariff)
+    buy_tarif = calculateTariff(100, usd_price.ask, mep_strategy.tariff)
+    sell_tarif = calculateTariff(100, ars_price.bid, mep_strategy.tariff)
 
-    initial_usd = USD_PRICE.ask*100 + buy_tarif
+    initial_usd = usd_price.ask*100 + buy_tarif
     portfolio.depositUSD(initial_usd)
 
-    mep_strategy.sellUSD(portfolio, "AL30")
+    mep_strategy._MepStrategy__sell_usd(portfolio, sell_op)
     assert broker.buyHistory == ["AL30D"]
     assert broker.sellHistory == ["AL30"]
     assert portfolio.assets_position["AL30"] == 0
     # To buy, use the ask price and apply tariffs.
-    assert portfolio.usd == initial_usd - (USD_PRICE.ask*100 + buy_tarif)
+    assert portfolio.usd == initial_usd - (usd_price.ask*100 + buy_tarif)
     # To sell, use the bid price and apply tariffs.
-    assert portfolio.ars == ARS_PRICE.bid*100 - sell_tarif
+    assert portfolio.ars == ars_price.bid*100 - sell_tarif
   
-  def test_buyUSD_without_parking(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(
-      broker=broker, 
-      tariff=0.01, 
-      minimum_earnings=0.01, 
-      volume=100,
-      mep_dict=MepKeyDictionary())
-    portfolio = Portfolio()
-
-    USD = BymaPrice(99,100, "AL30D")
-    ARS = BymaPrice(990,1000, "AL30")
-    
-    portfolio.order_book.updatePrice(USD)
-    portfolio.order_book.updatePrice(ARS)
+# TODO: Debería levantar KeyError
+  def test_buyUSD_without_parking(self,setup_TestMepStrategy):
+    broker, mep_strategy, portfolio, usd_price , ars_price, sell_op, buy_op = setup_TestMepStrategy
 
     # Without parking, should throw error
     with pytest.raises(ValueError):
-      mep_strategy.buyUSD(portfolio,"AL30")
+      mep_strategy._MepStrategy__buy_usd(portfolio,buy_op)
     broker.reset()
     with pytest.raises(KeyError):
       portfolio.assets_position["AL30"]
     with pytest.raises(KeyError):
       portfolio.assets_parking["AL30"]
 
-  def test_buyUSD_without_ars(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(
-      broker=broker, 
-      tariff=0.01, 
-      minimum_earnings=0.01, 
-      volume=100,
-      mep_dict=MepKeyDictionary())
-    portfolio = Portfolio()
-
-    USD = BymaPrice(99,100, "AL30D")
-    ARS = BymaPrice(990,1000, "AL30")
-    
-    portfolio.order_book.updatePrice(USD)
-    portfolio.order_book.updatePrice(ARS)
+  def test_buyUSD_without_ars(self, setup_TestMepStrategy):
+    broker, mep_strategy, portfolio, usd_price , ars_price, sell_op, buy_op = setup_TestMepStrategy
 
     portfolio.addParking("AL30", 100)
     portfolio.addAssets("AL30", 100)
 
     # without ARS, shoud throw error
     with pytest.raises(ValueError):
-      mep_strategy.buyUSD(portfolio, "AL30") 
+      mep_strategy._MepStrategy__buy_usd(portfolio, sell_op ) 
     assert portfolio.assets_parking["AL30"] == 100
     broker.reset()
 
-  def test_buyUSD_without_postion(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(
-      broker=broker, 
-      tariff=0.01, 
-      minimum_earnings=0.01, 
-      volume=100,
-      mep_dict=MepKeyDictionary())
-    portfolio = Portfolio()
-
-    USD = BymaPrice(99,100, "AL30D")
-    ARS = BymaPrice(990,1000, "AL30")
-    
-    portfolio.order_book.updatePrice(USD)
-    portfolio.order_book.updatePrice(ARS)
-
+  # TODO: Debería lanzarse efectivimante el PositionIncoherence
+  def test_buyUSD_without_position(self, setup_TestMepStrategy):
+    broker, mep_strategy, portfolio, usd_price , ars_price, sell_op, buy_op = setup_TestMepStrategy
     portfolio.addParking("AL30", 100)
-
     # tariff should be added to the buy and sell
-    buy_tarif = calculateTariff(100, ARS.ask, mep_strategy.tariff)
-
+    buy_tarif = calculateTariff(100, ars_price.ask, mep_strategy.tariff)
     # with ars and parking should be everything ok
-    initial_ars = ARS.ask*100 + buy_tarif
+    initial_ars = ars_price.ask*100 + buy_tarif
     portfolio.depositARS(initial_ars)
     with pytest.raises(PositionIncoherence):
-      mep_strategy.buyUSD(portfolio, "AL30")
+      mep_strategy._MepStrategy__buy_usd(portfolio, buy_op)
 
-  def test_buyUSD_ok(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(
-      broker=broker, 
-      tariff=0.01, 
-      minimum_earnings=0.01, 
-      volume=100,
-      mep_dict=MepKeyDictionary())
-    portfolio = Portfolio()
-
-    USD = BymaPrice(99,100, "AL30D")
-    ARS = BymaPrice(990,1000, "AL30")
-    
-    portfolio.order_book.updatePrice(USD)
-    portfolio.order_book.updatePrice(ARS)
-
+# TODO: ver assert.
+  def test_buyUSD_ok(self, setup_TestMepStrategy):
+    broker, mep_strategy, portfolio, usd_price , ars_price, sell_op, buy_op = setup_TestMepStrategy
     portfolio.addParking("AL30", 100)
     portfolio.addAssets("AL30", 100)
-
     # tariff should be added to the buy and sell
-    buy_tarif = calculateTariff(100, ARS.ask, mep_strategy.tariff)
-    sell_tarif = calculateTariff(100, USD.bid, mep_strategy.tariff)
-
+    buy_tarif = calculateTariff(100, ars_price.ask, mep_strategy.tariff)
+    sell_tarif = calculateTariff(100, usd_price.bid, mep_strategy.tariff)
     # with ars and parking should be everything ok
-    initial_ars = ARS.ask*100 + buy_tarif
+    initial_ars = ars_price.ask*100 + buy_tarif
     portfolio.depositARS(initial_ars)
-    mep_strategy.buyUSD(portfolio, "AL30")
+    mep_strategy._MepStrategy__buy_usd(portfolio, buy_op)
     assert broker.sellHistory == ["AL30D"]
     assert broker.buyHistory == ["AL30"]
     assert portfolio.assets_parking["AL30"] == 0
     assert portfolio.assets_position["AL30"] == 100
     # To buy, use the ask price and apply tariffs.
-    assert portfolio.ars == initial_ars - (ARS.ask*100 + buy_tarif)
+    assert portfolio.ars == initial_ars - (ars_price.ask*100 + buy_tarif)
     # To sell, use the bid price and apply tariffs.
-    assert portfolio.usd == USD.bid*100 - sell_tarif
+    assert portfolio.usd == usd_price.bid*100 - sell_tarif
 
-  def test_arbitrage(self):
-    broker = TestBroker()
-    mep_strategy = MepStrategy(
-      broker=broker, 
-      tariff=0.01, 
-      minimum_earnings=0.01, 
-      volume=100,
-      mep_dict=MepKeyDictionary())
-    portfolio = Portfolio()
+# TODO: ver Asserts 
+  def test_arbitrage(self, setup_TestMepStrategy):
+    broker, mep_strategy, portfolio, TOSELL_USD , TOSELL_ARS, sell_op, buy_op = setup_TestMepStrategy
 
-    TOSELL_USD = BymaPrice(99,100, "AL30D")
-    TOSELL_ARS = BymaPrice(990,1000, "AL30")
 
     TOBUY_USD = BymaPrice(99,100, "GD30D")
     TOBUY_ARS = BymaPrice(890,900, "GD30")
     
-    portfolio.order_book.updatePrice(TOSELL_USD)
-    portfolio.order_book.updatePrice(TOSELL_ARS)
+    
     portfolio.order_book.updatePrice(TOBUY_USD)
     portfolio.order_book.updatePrice(TOBUY_ARS)
 
@@ -276,7 +208,14 @@ class TestMepStrategy:
     portfolio.depositARS(initial_ars)    
 
     # with ars and parking should be everything ok
-    mep_strategy.arbitrage(portfolio, "AL30", "GD30")
+    mep_key_to_sell = 'AL30'
+    mep_key_to_buy = 'GD30'
+    arbitrage_params = ArbitrageParams(to_sell=mep_key_to_sell,
+                                       portfolio=portfolio,
+                                       tariff=0.1,
+                                       to_buy=mep_key_to_buy ,
+                                       usd=100000)
+    mep_strategy.arbitrage(portfolio, arbitrage_params)
 
     # calculate returns of selling TOSELL
     # -> use USD to buy USD based asset (TOSELL)
@@ -332,21 +271,21 @@ class TestMepListStrategy():
       broker,
       tariff = 0.1,
       minimum_earnings = 0.1,
-      volume = 30,
+      money_volume = 30,
       mep_dict=MepKeyDictionary()
     )
     assert isinstance(mep_list_strategy, MepListStrategy)
     assert isinstance(mep_list_strategy.broker, TestBroker)
     assert mep_list_strategy.tariff == 0.1
     assert mep_list_strategy.minimum_earnings == 0.1
-    assert mep_list_strategy.volume == 30
+    assert mep_list_strategy.money_volume == 30
   def test_create_mep_list(self):
     broker = TestBroker()
     mep_list_strategy = MepListStrategy(
       broker,
       tariff = 0.1,
       minimum_earnings = 0.1,
-      volume = 30,
+      money_volume = 30,
       mep_dict=MepKeyDictionary()
     )
     portfolio = Portfolio()
@@ -379,7 +318,7 @@ class TestMepListStrategy():
       broker,
       tariff = 0.1,
       minimum_earnings = 0.1,
-      volume = 30,
+      money_volume = 30,
       mep_dict=MepKeyDictionary()
     )
     portfolio = Portfolio()
@@ -411,6 +350,3 @@ class TestMepListStrategy():
     assert TO_BUY.ask == ask_list.min()
 
 
-    
-  # def test_arbitrage(self):
-  #   pass

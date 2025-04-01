@@ -52,7 +52,7 @@ class SellOperation(OperationParams):
 
 @dataclass
 class BuyOperation(OperationParams):
-  costs: ars
+  cost: ars
   returns: usd
   pass
 
@@ -102,7 +102,7 @@ class ArbitrageParams:
       TOBUY_ARS, # type: ignore
       volume_to_sell,
       to_buy,
-      costs = buy_costs,
+      cost = buy_costs,
       returns = buy_returns
       )
 
@@ -135,7 +135,8 @@ class MepStrategy:
       raise ValueError(f"Can't sell {operation.unit_volume} {operation.mep_key} assets in USD, because there are not enough USD")
   
   def __sell_usd(self, portfolio: Portfolio, operation: SellOperation):
-    op = operation
+    # TODO: Lo que hay que chequear es el orden de ejecución.
+    op = operation  
     # Buy A assets in USD
     logging.info(f"Buying {op.unit_volume} {op.mep_key} assets in USD")
     self.broker.buy(get_usd_ticker(op.mep_key), op.unit_volume, op.PRICE_USD.ask)
@@ -152,12 +153,13 @@ class MepStrategy:
     if portfolio.ars < operation.costs:
       raise ValueError(f"Can't buy {operation.unit_volume} {operation.mep_key} assets in USD, because there are not enough ARS")
   
+  # TODO: NO lanza el PositionIncoherence
   def __buy_usd(self, portfolio: Portfolio, operation: BuyOperation):
     # Buy B assets in ARS
     logging.info(f"Buying {operation.unit_volume} {operation.mep_key} assets in ARS")
     self.broker.buy(get_ars_ticker(operation.mep_key), operation.unit_volume, operation.PRICE_ARS.ask)
     portfolio.addAssets(operation.mep_key, operation.unit_volume)
-    portfolio.removeARS(operation.costs)
+    portfolio.removeARS(operation.cost)
 
     # Sell B assets in USD
     logging.info(f"Selling {operation.unit_volume} {operation.mep_key} assets in USD")
