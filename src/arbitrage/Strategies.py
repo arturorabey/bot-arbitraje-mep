@@ -167,8 +167,8 @@ class MepListStrategy(MepStrategy):
   def create_mep_list(self, portfolio: Portfolio, mep_keys: list[MepKey]):
     mep_list: list[MepPrice] = []
     for key in mep_keys:
-      mep = corrected_mep(portfolio, key, self.tariff)
-      mep_list.append(mep)
+      _mep = mep(portfolio, key, self.tariff)
+      mep_list.append(_mep)
 
     self.last_mep_list = mep_list
     return mep_list
@@ -184,15 +184,26 @@ class MepListStrategy(MepStrategy):
     to_buy = ordered_ask[0].mep_key
     return to_sell, to_buy
     
-  def validate_can_run(self, mep_keys: list[MepKey]): # type: ignore
-    for t in mep_keys:
+  def validate_can_run(self, portfolio: Portfolio, mep_keys: list[MepKey]): # type: ignore
+   for t in mep_keys:
       if not self.mep_dict.isInside(t):
         message = f"{t} isn't in the MEP dictionary"
         logging.error(message)
         raise ValueError(message)
+      ars_ticker = get_ars_ticker(t)
+      usd_ticker = get_usd_ticker(t)
+      if not portfolio.order_book.is_in(ars_ticker):
+        message = f"{ars_ticker} isn't in the orders book dictionary"
+        logging.error(message)
+        raise ValueError(message)
+      if not portfolio.order_book.is_in(usd_ticker):
+        message = f"{usd_ticker} isn't in the orders book dictionary"
+        logging.error(message)
+        raise ValueError(message)
+        
     
   def run(self, portfolio: Portfolio, tickers: list[str]): # type: ignore
-    self.validate_can_run(tickers)
+    self.validate_can_run(portfolio, tickers)
 
     to_sell, to_buy = self.get_candidates(portfolio, tickers) 
     if self.can_arbitrate(portfolio, to_sell, to_buy):

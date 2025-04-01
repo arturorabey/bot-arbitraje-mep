@@ -25,7 +25,14 @@ class OrderBook:
       id = get_price_id(p)
       self.orders[id] = p
   def get(self, ticker: str) -> BymaPrice | MepPrice :
-    return self.orders[ticker]
+    try:
+      return self.orders[ticker]
+    except KeyError as e:
+      raise e
+  def is_in(self, ticker: str) -> bool:
+    if ticker in self.get_ticker_lists():
+      return True
+    return False
   def __str__(self):
     res = ""
     for k in self.orders.keys():

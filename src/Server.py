@@ -4,9 +4,10 @@ import logging
 from typing import AsyncGenerator, TypedDict
 from websockets import ServerConnection
 from websockets.asyncio.server import serve
+from dataclasses import asdict 
 
 from src.arbitrage.Strategies import MepListStrategy
-from src.arbitrage.Price import MepPrice 
+# from src.arbitrage.Price import MepPrice 
 from src.arbitrage.Portfolio import Portfolio
 from src.arbitrage.BrokerInterface import BrokerInterface
 from src.primary import symbols
@@ -46,7 +47,7 @@ class FakeBroker(BrokerInterface):
 
 # type ClientResponse = dict[]
 class Response(TypedDict):
-  mep_list: list[MepPrice]
+  mep_list: list[dict[str, str]]
   orders_list: list[OrderRow]
   ars: float
   usd: float
@@ -58,6 +59,8 @@ async def price_handler():
   subscribe_tickers_list = []
   with open('./tickers.txt', 'r') as file:
     subscribe_tickers_list = [line.strip() for line in file.readlines()]
+  subscribe_tickers_set = set(subscribe_tickers_list)
+
   mep_dict = sm.createCIMepDict(subscribe_tickers_list)
   subscribe_symbols_list = mep_dict.generateSymbolsList()
 
@@ -84,14 +87,20 @@ async def price_handler():
 
     loop = asyncio.get_running_loop()
     tickers_list = portfolio.order_book.get_ticker_lists()
+    tickers_set = set(tickers_list)
+    tickers_to_arbitrate = list(tickers_set & subscribe_tickers_set )
     mep_list = mep_list_strategy.last_mep_list
     try:
-      mep_list = await loop.run_in_executor(None, mep_list_strategy.run, portfolio, tickers_list)
-    except ValueError:
-      pass
+      mep_list = await loop.run_in_executor(None, mep_list_strategy.run, portfolio, tickers_to_arbitrate)
+    except ValueError as e: # type: ignore
+      # pass
+      continue
     orders_list = broker.orders_list
+
+    mep_list_dict = [asdict(x) for x in mep_list]
+    # orders_list_dict = [asdict(x) for x in orders_list]
     response: Response = {
-      "mep_list":mep_list, 
+      "mep_list": mep_list_dict,
       "orders_list": orders_list, 
       "ars": portfolio.ars, 
       "usd": portfolio.usd
