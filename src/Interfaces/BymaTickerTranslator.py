@@ -1,12 +1,16 @@
 import pandas as pd
+from pathlib import Path
 from . import BymaTickerTranslator, PrimarySymbol
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Directorio del script actual
 
 class BymaTickerTranslator():
   """
   Translate BymaTicker into PrimarySymbol
   """
   def __init__(self, broker:  str):
-    self.file_path = f'./instruments/{broker}_instruments.pkl'
+    
+    self.file_path = BASE_DIR / 'instruments' / f'{broker}_instruments.pkl' 
     instruments: pd.DataFrame = pd.read_pickle(self.file_path)
     split_index = instruments.index.str.split(' - ', expand=True)
 
