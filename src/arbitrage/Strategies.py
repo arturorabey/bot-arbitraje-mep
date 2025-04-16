@@ -150,7 +150,7 @@ class MepStrategy:
     portfolio.removeAssets(op.mep_key, op.unit_volume)
   
   def __validate_buy_usd_conditions(self, portfolio: Portfolio, operation: BuyOperation):
-    if portfolio.ars < operation.costs:
+    if portfolio.ars < operation.cost:
       raise ValueError(f"Can't buy {operation.unit_volume} {operation.mep_key} assets in USD, because there are not enough ARS")
   
   # TODO: NO lanza el PositionIncoherence
@@ -180,6 +180,9 @@ class MepStrategy:
     
     if not (arbitrage_params.final_usd > arbitrage_params.initial_usd * (1 + self.minimum_earnings)):
       return False
+
+    ratio = arbitrage_params.final_usd /arbitrage_params.initial_usd
+    logging.info(f"candidato {sell.mep_key}/{buy.mep_key} = {ratio}, ganancias esperadas = {self.minimum_earnings}")
     
     if not portfolio.hasParking(buy.mep_key, buy.unit_volume):
       return False
@@ -222,7 +225,10 @@ class MepStrategy:
 
 class MepListStrategy(MepStrategy):
   last_mep_list: list[MepPrice] = []
+  last_ordered_bid: list[MepPrice] = []
+  last_ordered_ask: list[MepPrice] = []
    
+  #TODO: create corrected mep list to
   def create_mep_list(self, portfolio: Portfolio, mep_keys: list[MepKey]):
     mep_list: list[MepPrice] = []
     for key in mep_keys:
@@ -237,6 +243,8 @@ class MepListStrategy(MepStrategy):
     ordered_ask = sorted(mep_list, key=lambda mep: mep.ask)
     ordered_bid = sorted(mep_list, key=lambda mep: mep.bid)
 
+    self.last_ordered_bid = ordered_bid
+    self.last_ordered_ask = ordered_ask
     # sell high
     to_sell = ordered_bid[-1].mep_key
     # buy_low

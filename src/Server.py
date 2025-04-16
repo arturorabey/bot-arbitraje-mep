@@ -47,7 +47,8 @@ class FakeBroker(BrokerInterface):
 
 # type ClientResponse = dict[]
 class Response(TypedDict):
-  mep_list: list[dict[str, str]]
+  ordered_mep_bid: list[dict[str, str]]
+  ordered_mep_ask: list[dict[str, str]]
   orders_list: list[OrderRow]
   ars: float
   usd: float
@@ -65,10 +66,10 @@ async def price_handler():
   subscribe_symbols_list = mep_dict.generateSymbolsList()
 
   mep_list_strategy = MepListStrategy(
-    broker,
-    tariff = 0.1,
-    minimum_earnings = 0.1,
-    volume = 30,
+    broker=broker,
+    tariff=0.1,
+    minimum_earnings=0.1,
+    money_volume=1000,
     mep_dict=mep_dict
   )
 
@@ -89,18 +90,19 @@ async def price_handler():
     tickers_list = portfolio.order_book.get_ticker_lists()
     tickers_set = set(tickers_list)
     tickers_to_arbitrate = list(tickers_set & subscribe_tickers_set )
-    mep_list = mep_list_strategy.last_mep_list
     try:
-      mep_list = await loop.run_in_executor(None, mep_list_strategy.run, portfolio, tickers_to_arbitrate)
+      await loop.run_in_executor(None, mep_list_strategy.run, portfolio, tickers_to_arbitrate)
     except ValueError as e: # type: ignore
       # pass
       continue
     orders_list = broker.orders_list
 
-    mep_list_dict = [asdict(x) for x in mep_list]
+    ordered_mep_bid = [asdict(x) for x in mep_list_strategy.last_ordered_bid]
+    ordered_mep_ask = [asdict(x) for x in mep_list_strategy.last_ordered_ask]
     # orders_list_dict = [asdict(x) for x in orders_list]
     response: Response = {
-      "mep_list": mep_list_dict,
+      "ordered_mep_bid": ordered_mep_bid,
+      "ordered_mep_ask": ordered_mep_ask,
       "orders_list": orders_list, 
       "ars": portfolio.ars, 
       "usd": portfolio.usd
@@ -112,6 +114,9 @@ async def ws_server(response_yield_future: AsyncGenerator[Response, None]):
     logging.info("new connection")
     async for res in response_yield_future:
       await ws.send(json.dumps(res))
+      # try:
+      # except ConnectionClosedOK:
+      #   logging.info("Connection clossed")
   
   async with serve(connection_handler, "", 8000) as server:
     logging.info("Server up!")
