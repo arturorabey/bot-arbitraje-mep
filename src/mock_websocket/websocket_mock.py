@@ -1,8 +1,9 @@
 import asyncio
 import csv
 import datetime
-import ssl
 import json
+import ssl
+
 import websockets
 
 
@@ -51,6 +52,7 @@ async def broadcast(message):
             await asyncio.gather(*(client.send(message) for client in connections))
         except Exception as e:
             print(e)
+        
 
 async def sender():
         i = 0
@@ -59,8 +61,8 @@ async def sender():
                 print('No more data')
                 break
             if clock >= data[i]['datetime']:
-                message = str(data[i])
-                await broadcast(message)
+                data[i]['datetime'] = datetime.datetime.isoformat(data[i]['datetime'])
+                await broadcast(json.dumps(data[i]))
                 i += 1
             await asyncio.sleep(DELTA_TIME_SECONDS)
 

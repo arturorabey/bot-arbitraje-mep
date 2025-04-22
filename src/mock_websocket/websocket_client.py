@@ -1,4 +1,5 @@
 import asyncio
+import json
 import ssl
 
 import websockets
@@ -15,7 +16,12 @@ async def test():
             print('Message sent')
             while True:
                 res = await ws.recv()
-                print(f'Response: \n {res}')
+                try:
+                    res = json.loads(res)
+                    print(f'Response: \n {res} \n ')
+                except Exception as e:
+                    print(e)
+                
     except Exception as e:
         print(f'Unexcepcted error: {e}')
 
