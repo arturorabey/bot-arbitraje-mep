@@ -4,23 +4,24 @@ import ssl
 
 import websockets
 
-async def connect(uri = 'wss://localhost:8765', ssl_context = ssl._create_unverified_context()):
+async def async_print(msg):
+    print(msg)
+async def connect(uri = 'wss://localhost:8765', ssl_context = ssl._create_unverified_context(), action = async_print):
+    print(f'Trying to connect to {uri}')
     try:
         async with websockets.connect(uri, ssl=ssl_context) as ws:
             print('Connected succesfully')
-
-            await ws.send('Hi')
-            print('Message sent')
             while True:
                 res = await ws.recv()
-                try:
-                    res = json.loads(res)
-                    print(f'Response: \n {res} \n ')
-                except Exception as e:
-                    print(e)
-                
+                if res:
+                    try:
+                        await action(json.loads(res))
+                    except Exception as e:
+                        print(e)
     except Exception as e:
         print(f'Unexcepcted error: {e}')
-
 async def run():
+    
     await connect()
+if __name__ == "__main__":
+    asyncio.run(run())
