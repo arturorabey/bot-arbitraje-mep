@@ -4,10 +4,7 @@ import ssl
 
 import websockets
 
-ssl_context = ssl._create_unverified_context() # Ignores the self-signed certificate
-
-async def test():
-    uri = 'wss://localhost:8765'
+async def connect(uri = 'wss://localhost:8765', ssl_context = ssl._create_unverified_context()):
     try:
         async with websockets.connect(uri, ssl=ssl_context) as ws:
             print('Connected succesfully')
@@ -25,4 +22,5 @@ async def test():
     except Exception as e:
         print(f'Unexcepcted error: {e}')
 
-asyncio.run(test())
+async def run():
+    await connect()
