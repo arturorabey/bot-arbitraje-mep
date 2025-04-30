@@ -3,6 +3,7 @@ import json
 import logging
 from typing import AsyncGenerator, TypedDict
 from websockets import ServerConnection
+import websockets
 from websockets.asyncio.server import serve
 from dataclasses import asdict 
 
@@ -45,7 +46,7 @@ class FakeBroker(BrokerInterface):
     logging.info("On Sell: %s", values)
     self.orders_list.append(values)
 
-# type ClientResponse = dict[]
+
 class Response(TypedDict):
   ordered_mep_bid: list[dict[str, str]]
   ordered_mep_ask: list[dict[str, str]]
@@ -109,22 +110,36 @@ async def price_handler():
     }
     yield response
 
-async def ws_server(response_yield_future: AsyncGenerator[Response, None]):
-  async def connection_handler(ws: ServerConnection):
-    logging.info("new connection")
-    async for res in response_yield_future:
-      await ws.send(json.dumps(res))
-      # try:
-      # except ConnectionClosedOK:
-      #   logging.info("Connection clossed")
-  
-  async with serve(connection_handler, "", 8000) as server:
+connections = []
+async def new_connection(ws: ServerConnection):
+    logging.info(f"New client {ws} connected")
+    try:
+        connections.append(ws)
+        async for msg in ws:
+            pass
+    except websockets.exceptions.ConnectionClosed:
+        print('Client desconnected')
+    finally:
+        if ws in connections:
+            connections.remove(ws) 
+
+async def broadcast_price():
+  async for res in price_handler():
+    if connections:
+        try:
+            await asyncio.gather(*(client.send(json.dumps(res)) for client in connections if None != client))
+        except Exception as e:
+            print(e)
+
+async def ws_server():
+  async with serve(new_connection, "", 8000) as server:
     logging.info("Server up!")
     await server.serve_forever()
     logging.warning("server donw!")
 
+
 async def run_ws_server():
-  response_yield_future = price_handler()
-  server_future = ws_server(response_yield_future)
+  server_future = ws_server()
+  asyncio.create_task(broadcast_price())
   await server_future
   # asyncio.gather(*[data_future, server_future])
