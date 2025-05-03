@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from dataclasses import asdict
-from typing import AsyncGenerator, TypedDict
+from typing import TypedDict
 
 import websockets
 from websockets import ServerConnection
@@ -112,7 +112,7 @@ async def price_handler():
     }
     yield response
 
-connections = []
+connections : list[ServerConnection] = [] # Added type
 async def new_connection(ws: ServerConnection):
     logging.info(f"New client {ws} connected")
     try:
