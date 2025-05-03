@@ -8,7 +8,7 @@ from websockets.asyncio.client import connect
 
 from src.arbitrage_bot.interfaces import PrimarySymbol
 
-from ..arbitrage.Price import BymaPrice
+from src.arbitrage_bot.arbitrage.prices import BymaPrice
 from . import APIClient
 from .symbols import extract_ticker
 

@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from . import BymaTicker, MepKey, PrimarySymbol
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Directorio del script actual
 
-class BymaTickerTranslator():
+class BymaTickerTranslator(): 
   """
   Translate BymaTicker into PrimarySymbol
   """
@@ -30,7 +31,7 @@ class BymaTickerTranslator():
       if len(filtered_rows) > 1:
         raise ValueError(f"More than one row found for ticker = '{ticker}' and type = 'CI'")
       elif len(filtered_rows) == 1:
-        res = ' - '.join(filtered_rows.iloc[0]) # Check
+        res = ' - '.join(filtered_rows.iloc[0]) # TODO: Check type
       else:
         raise ValueError(f"No rows found for ticker = '{ticker}' and type = 'CI'")
       return res
@@ -71,3 +72,16 @@ class MepKeyDictionary:
     return symbols_list
   def isInside(self, ticker:str):
     return ticker in self.__dict
+  
+
+class BrokerInterface():
+  byma_traslator: BymaTickerTranslator
+  @abstractmethod
+  def __init__(self):
+    pass
+  @abstractmethod
+  def buy(self, ticker: BymaTicker, quantity: int, price: float):
+    pass
+  @abstractmethod
+  def sell(self, ticker: BymaTicker, quantity: int, price: float):
+    pass

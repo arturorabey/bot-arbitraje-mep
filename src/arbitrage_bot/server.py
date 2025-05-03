@@ -1,18 +1,20 @@
 import asyncio
 import json
 import logging
+from dataclasses import asdict
 from typing import AsyncGenerator, TypedDict
-from websockets import ServerConnection
-import websockets
-from websockets.asyncio.server import serve
-from dataclasses import asdict 
 
-from src.arbitrage.Strategies import MepListStrategy
+import websockets
+from websockets import ServerConnection
+from websockets.asyncio.server import serve
+
 # from src.arbitrage.Price import MepPrice 
-from src.arbitrage.Portfolio import Portfolio
-from src.arbitrage_bot.arbitrage.BrokerInterface import BrokerInterface
-from src.arbitrage_bot.primary.symbols import * 
+from src.arbitrage_bot.arbitrage.portfolio import Portfolio
+from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
+from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.primary.clients import WSClient
+from src.arbitrage_bot.primary.symbols import *
+
 
 class OrderRow(TypedDict):
   ticker: str

@@ -1,13 +1,13 @@
 import logging
-
-from ..Interfaces.MepKeyDictionary import MepKeyDictionary
-from ..Interfaces import MepKey, get_ars_ticker, get_usd_ticker
-from .Price import BymaPrice, MepPrice 
-from .Portfolio import Portfolio
-from .BrokerInterface import BrokerInterface
 import math
-
 from dataclasses import dataclass
+
+from src.arbitrage_bot import MepKey, get_ars_ticker, get_usd_ticker
+from src.arbitrage_bot.interfaces import BrokerInterface
+from src.arbitrage_bot.arbitrage.portfolio import Portfolio
+from src.arbitrage_bot.arbitrage.prices import *
+from src.arbitrage_bot.interfaces import MepKeyDictionary
+
 
 def calculateTariff(volume: int, price: float, tariff: float) -> float:
   return volume * price * tariff

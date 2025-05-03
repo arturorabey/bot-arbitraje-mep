@@ -3,8 +3,9 @@ from typing import Optional
 import pandas as pd
 from clients import HTTPClient
 
-from src.arbitrage_bot.arbitrage.Price import Price
+from src.arbitrage_bot.arbitrage.prices import MepPrice, BymaPrice
 
+# TODO: Think a better name for this .py
 
 def createInstrumentsTable(data):
   market = []
@@ -18,10 +19,10 @@ def createInstrumentsTable(data):
   instruments.set_index("symbol", inplace=True)
   return instruments
   
-def extractPrice(data):
+def extractPrice(data) -> MepPrice | BymaPrice :
   bid = data["marketData"]["BI"][0]["price"]
   ask = data["marketData"]["OF"][0]["price"]
-  p = Price(bid, ask)
+  p : MepPrice | BymaPrice = Price(bid, ask) # TODO: Price function is not defined. Its Byma or Mep? Is functions and simulator.py being used?
   return p
 
 def bulkPriceRequest(client: HTTPClient, symbols: list[str]):

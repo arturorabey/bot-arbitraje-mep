@@ -1,6 +1,3 @@
-# from .BrokerInterface import BrokerInterface
-
-
 type PrimarySymbol = str
 type BymaTicker = str
 type MepKey = str
