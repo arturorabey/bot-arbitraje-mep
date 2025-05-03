@@ -31,7 +31,7 @@ class BymaTickerTranslator():
       if len(filtered_rows) > 1:
         raise ValueError(f"More than one row found for ticker = '{ticker}' and type = 'CI'")
       elif len(filtered_rows) == 1:
-        res : str = ' - '.join(filtered_rows.iloc[0]) # TODO: Check type
+        res : str = ' - '.join(filtered_rows.iloc[0]) # type: ignore # TODO: Check type
       else:
         raise ValueError(f"No rows found for ticker = '{ticker}' and type = 'CI'")
       return res

@@ -3,10 +3,10 @@ import os
 # Agrega la raíz del proyecto al path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
-from src.primary.client.websocket import WSClient
+from src.arbitrage_bot.primary.clients import WSClient
 import pytest
 
-from src.primary.symbols import SymbolsMannager
+from src.arbitrage_bot.primary.symbols import SymbolsMannager
 import logging
 
 LOGGER = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ def test_parse_message():
       }
   }
   """
-  res = WSClient._parse_message(msg) # May ignore this warning for this test
+  res = WSClient._parse_message(msg) # type: ignore # May ignore this warning for this test
   assert res is not None
   assert res.byma_ticker == "GD29"
   assert res.bid == 188

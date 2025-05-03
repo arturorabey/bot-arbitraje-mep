@@ -1,4 +1,3 @@
-from src.arbitrage_bot.arbitrage.Price import *
 from src.arbitrage_bot.primary.clients import WSClient
 
 if __name__ == "__main__":

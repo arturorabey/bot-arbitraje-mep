@@ -3,11 +3,11 @@ from datetime import datetime
 import pandas as pd
 
 # from src.arbitrage.Price import MepPrice 
-from src.primary import symbols
-from src.primary.client.websocket import WSClient
+from src.arbitrage_bot.primary.symbols import SymbolsMannager
+from src.arbitrage_bot.primary.clients import WSClient
 
 async def run_data_pull():
-  sm = symbols.SymbolsMannager("veta")
+  sm = SymbolsMannager("veta")
 
   subscribe_tickers_list = []
   with open('./tickers.txt', 'r') as file:
