@@ -14,7 +14,7 @@ def extract_ticker(symbol: PrimarySymbol):
 
 class SymbolsMannager:
   def __init__(self, broker: str):
-    self.file_path = f'./instruments/{broker}_instruments.pkl'
+    self.file_path = f'./data/instruments/{broker}_instruments.pkl' # TODO: Check if path is correct
     instruments = pd.read_pickle(self.file_path)
     split_index = instruments.index.str.split(' - ', expand=True)
 

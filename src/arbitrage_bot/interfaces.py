@@ -14,7 +14,7 @@ class BymaTickerTranslator():
   """
   def __init__(self, broker:  str):
     
-    self.file_path = BASE_DIR / 'instruments' / f'{broker}_instruments.pkl' # TODO; Not a good practice to manage in this way the paths
+    self.file_path = BASE_DIR / 'src' / 'arbitrage_bot' / 'data' / 'instruments' / f'{broker}_instruments.pkl' # TODO; Not a good practice to manage in this way the paths. Check if the change is done correctlye
     instruments: pd.DataFrame = pd.read_pickle(self.file_path)
     split_index = instruments.index.str.split(' - ', expand=True)
 
