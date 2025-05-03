@@ -1,0 +1,1 @@
+# TODO: Delete or move to src/bot_arbitrage the 'analisis' folder 

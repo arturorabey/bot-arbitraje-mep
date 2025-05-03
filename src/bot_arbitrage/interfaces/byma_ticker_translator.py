@@ -1,6 +1,6 @@
 import pandas as pd
 from pathlib import Path
-from . import BymaTickerTranslator, PrimarySymbol
+from . import PrimarySymbol, byma_ticker_translator
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Directorio del script actual
 

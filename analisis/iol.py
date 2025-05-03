@@ -12,7 +12,7 @@ def loadCreds():
       dict: {"token": str, "refresh": str}
   """
   creds = None
-  with open("./credenciales_iol.yml", 'r') as f:
+  with open("./credenciales_iol.yml", 'r') as f: # TODO: Change to importlib.resources (for portability)
     creds = yaml.safe_load(f) 
   return creds
 
