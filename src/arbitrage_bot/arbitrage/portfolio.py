@@ -46,8 +46,9 @@ class Portfolio:
   def addAssets(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_position):
       self.assets_position[ticker] = volume
-      return None # Added None for declarativity
+      return None
     self.assets_position[ticker] += volume  
+    
 
   # TODO: Negate the if and avoid "return None"
   def addParking(self, ticker: BymaTicker, volume: int):

@@ -1,5 +1,3 @@
-from typing import Optional
-
 import pandas as pd
 from clients import HTTPClient
 
@@ -26,7 +24,7 @@ def extractPrice(data) -> Price :
   p : Price = Price(bid, ask) # TODO: Price function/class is not defined. Its Byma or Mep? Is functions and simulator.py being used?
   return p
 
-def bulkPriceRequest(client: HTTPClient, symbols: list[str]):
+def bulkPriceRequest(client: HTTPClient, symbols: list[str]): # TODO: This functions is not being used. May be deleted
   prices = []
   for symbol in symbols:
     params = {

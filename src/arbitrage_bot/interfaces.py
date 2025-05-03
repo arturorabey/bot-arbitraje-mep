@@ -36,7 +36,7 @@ class BymaTickerTranslator():
         raise ValueError(f"No rows found for ticker = '{ticker}' and type = 'CI'")
       return res
 
-  def getARSCI(self, ticker:str) -> PrimarySymbol:
+  def getARSCI(self, ticker:str) -> PrimarySymbol: # TODO: deprecate Symbols
     return self.get_CI_symbol(ticker)
 
   def getUSDCI(self, ticker:str) -> PrimarySymbol:
