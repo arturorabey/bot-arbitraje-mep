@@ -1,8 +1,8 @@
 import tkinter as tk
 import tkinter.ttk as ttk
-import logging
 
-def arbitrageTable(root: tk.Tk):
+
+def arbitrageTable(root: tk.Tk | tk.Toplevel):
 
   # ------------------------------ Arbitrage Table ----------------------------- #
   columns = ("Ticker","Bid","Ask")

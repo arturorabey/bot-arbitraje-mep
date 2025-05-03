@@ -2,7 +2,7 @@ import sys
 import requests as req
 import yaml
 
-# TODO: What does this program does? Is used? If yes, why exists src/arbitrage_bot/primary/creds.py and load_creds.py ?? Delete or merge the logic.
+# TODO: what does this file does? Is used? If yes, why exists src/arbitrage_bot/primary/creds.py and load_creds.py ?? Delete or merge the logic.
 
 allowed_brokers = {
   "veta": "api.veta.xoms.com.ar",

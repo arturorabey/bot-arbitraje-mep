@@ -9,6 +9,8 @@ from src.arbitrage_bot.arbitrage.prices import *
 from src.arbitrage_bot.interfaces import MepKeyDictionary
 
 
+# TODO: This file is 300 lines long. might be a good idea to split it.
+
 def calculateTariff(volume: int, price: float, tariff: float) -> float:
   return volume * price * tariff
 
