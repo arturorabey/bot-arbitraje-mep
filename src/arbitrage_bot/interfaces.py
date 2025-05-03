@@ -22,7 +22,7 @@ class BymaTickerTranslator():
     symbols.columns = ['market', 'exchange', 'ticker', "type"]
     self.symbols = symbols
 
-  def get_CI_symbol(self, ticker: BymaTickerTranslator) -> PrimarySymbol: #TODDO: Check types
+  def get_CI_symbol(self, ticker: BymaTicker) -> PrimarySymbol: #TODDO: Check types. Corrected ticker : BymaTickerTranslator to ticker: BymaTicker
       # Filter the rows with ticker = "AL30" and type = "CI"
       filtered_rows = self.symbols[(self.symbols['ticker'] == ticker) & (self.symbols['type'] == 'CI')]
       res = ""
@@ -30,7 +30,7 @@ class BymaTickerTranslator():
       if len(filtered_rows) > 1:
         raise ValueError(f"More than one row found for ticker = '{ticker}' and type = 'CI'")
       elif len(filtered_rows) == 1:
-        res = ' - '.join(filtered_rows.iloc[0])
+        res = ' - '.join(filtered_rows.iloc[0]) # Check
       else:
         raise ValueError(f"No rows found for ticker = '{ticker}' and type = 'CI'")
       return res

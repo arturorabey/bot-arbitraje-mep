@@ -1,4 +1,4 @@
-from ..Interfaces import BymaTicker, MepKey
+from src.arbitrage_bot.interfaces import BymaTicker, MepKey
 from dataclasses import dataclass
 
 @dataclass

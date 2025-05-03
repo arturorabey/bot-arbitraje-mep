@@ -1,8 +1,9 @@
-import pandas as pd
 import logging
 
-from src.Interfaces import BymaTicker
-from src.Interfaces.MepKeyDictionary import MepKeyDictionary
+import pandas as pd
+
+from arbitrage_bot.interfaces import (BymaTicker,
+                                                     MepKeyDictionary)
 
 type PrimarySymbol = str
 

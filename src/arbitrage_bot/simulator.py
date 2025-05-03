@@ -5,7 +5,7 @@ import logging
 from .arbitrage import BrokerInterface, Price, Portfolio
 from .arbitrage.Strategies import MepStrategy 
 from .primary import symbols
-from  .primary.client import HTTPClient, WSClient
+from .primary.client import HTTPClient, WSClient
 from .primary import functions as pri
 
 format = "%(asctime)s: %(message)s"

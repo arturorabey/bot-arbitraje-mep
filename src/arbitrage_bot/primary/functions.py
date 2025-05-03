@@ -1,8 +1,9 @@
 from typing import Optional
-import pandas as pd
 
-from .client import HTTPClient
-from ..arbitrage.Strategies import Price
+import pandas as pd
+from clients import HTTPClient
+
+from src.arbitrage_bot.arbitrage.Price import Price
 
 
 def createInstrumentsTable(data):

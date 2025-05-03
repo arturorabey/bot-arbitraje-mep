@@ -10,9 +10,9 @@ from dataclasses import asdict
 from src.arbitrage.Strategies import MepListStrategy
 # from src.arbitrage.Price import MepPrice 
 from src.arbitrage.Portfolio import Portfolio
-from src.arbitrage.BrokerInterface import BrokerInterface
-from src.primary import symbols
-from src.primary.client.websocket import WSClient
+from src.arbitrage_bot.arbitrage.BrokerInterface import BrokerInterface
+from src.arbitrage_bot.primary.symbols import * 
+from src.arbitrage_bot.primary.clients import WSClient
 
 class OrderRow(TypedDict):
   ticker: str

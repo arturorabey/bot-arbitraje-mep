@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from ..Interfaces import BymaTicker, BymaTickerTranslator
+from src.arbitrage_bot.interfaces import BymaTicker, BymaTickerTranslator
 from ..Interfaces.BymaTickerTranslator import BymaTickerTranslator
 
 class BrokerInterface():
