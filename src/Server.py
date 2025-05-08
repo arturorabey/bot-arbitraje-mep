@@ -14,6 +14,7 @@ from src.arbitrage.BrokerInterface import BrokerInterface
 from src.primary import symbols
 from src.primary.client.websocket import WSClient
 
+type OrdersList = list[OrderRow]
 class OrderRow(TypedDict):
   ticker: str
   action: str
@@ -22,8 +23,9 @@ class OrderRow(TypedDict):
   cost: float
 class FakeBroker(BrokerInterface):
   def __init__(self):
-    self.orders_list: list[OrderRow] = []
-    pass
+    self.orders_list: OrdersList = []
+    self._order_queue: asyncio.Queue[OrdersList] = asyncio.Queue()
+
   def buy(self, ticker: str, quantity: int, price:float):
     values: OrderRow = {
       "ticker":ticker,
@@ -35,6 +37,8 @@ class FakeBroker(BrokerInterface):
     
     logging.info("On Buy: %s", values)
     self.orders_list.append(values)
+    asyncio.create_task(self._order_queue.put(self.orders_list.copy()))
+
   def sell(self, ticker: str, quantity: int, price: float):
     values: OrderRow = {
       "ticker":ticker,
@@ -45,6 +49,18 @@ class FakeBroker(BrokerInterface):
       }
     logging.info("On Sell: %s", values)
     self.orders_list.append(values)
+    asyncio.create_task(self._order_queue.put(self.orders_list.copy()))
+
+  async def order_stream(self) -> AsyncGenerator[OrdersList, None]:
+    """
+    An async generator that yields the updated orders list after each buy or sell action.
+    
+    Yields:
+        A copy of the current orders list
+    """
+    while True:
+        orders = await self._order_queue.get()
+        yield orders
 
 
 class Response(TypedDict):
@@ -110,15 +126,15 @@ async def price_handler():
     }
     yield response
 
-connections = []
+connections: list[websockets.ServerConnection] = []
 async def new_connection(ws: ServerConnection):
     logging.info(f"New client {ws} connected")
     try:
         connections.append(ws)
-        async for msg in ws:
+        async for _ in ws:
             pass
     except websockets.exceptions.ConnectionClosed:
-        print('Client desconnected')
+        logging.info('Client desconnected')
     finally:
         if ws in connections:
             connections.remove(ws) 
@@ -127,9 +143,9 @@ async def broadcast_price():
   async for res in price_handler():
     if connections:
         try:
-            await asyncio.gather(*(client.send(json.dumps(res)) for client in connections if None != client))
+            await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
         except Exception as e:
-            print(e)
+            logging.error(f"Error during broadcast: {e}")  # Use the 'e' variable
 
 async def ws_server():
   async with serve(new_connection, "", 8000) as server:
