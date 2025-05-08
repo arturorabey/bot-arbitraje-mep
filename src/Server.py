@@ -63,16 +63,14 @@ class FakeBroker(BrokerInterface):
         yield orders
 
 
-class Response(TypedDict):
+class StrategyResponse(TypedDict):
   ordered_mep_bid: list[dict[str, str]]
   ordered_mep_ask: list[dict[str, str]]
-  orders_list: list[OrderRow]
   ars: float
   usd: float
-async def price_handler():
+async def price_handler(broker: FakeBroker):
   portfolio = Portfolio()
   sm = symbols.SymbolsMannager("veta")
-  broker = FakeBroker()
 
   subscribe_tickers_list = []
   with open('./tickers.txt', 'r') as file:
@@ -112,15 +110,13 @@ async def price_handler():
     except ValueError as e: # type: ignore
       # pass
       continue
-    orders_list = broker.orders_list
 
     ordered_mep_bid = [asdict(x) for x in mep_list_strategy.last_ordered_bid]
     ordered_mep_ask = [asdict(x) for x in mep_list_strategy.last_ordered_ask]
     # orders_list_dict = [asdict(x) for x in orders_list]
-    response: Response = {
+    response: StrategyResponse = {
       "ordered_mep_bid": ordered_mep_bid,
       "ordered_mep_ask": ordered_mep_ask,
-      "orders_list": orders_list, 
       "ars": portfolio.ars, 
       "usd": portfolio.usd
     }
@@ -139,13 +135,23 @@ async def new_connection(ws: ServerConnection):
         if ws in connections:
             connections.remove(ws) 
 
-async def broadcast_price():
-  async for res in price_handler():
+async def broadcast_price(broker: FakeBroker):
+  async for strategy_response in price_handler(broker):
     if connections:
-        try:
-            await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
-        except Exception as e:
-            logging.error(f"Error during broadcast: {e}")  # Use the 'e' variable
+      try:
+          res: dict[str, str | StrategyResponse] = {"type": "strategy_response", "data": strategy_response}
+          await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
+      except Exception as e:
+          logging.error(f"Error during broadcast: {e}")  
+
+async def broadcast_orders_list(broker: FakeBroker):
+  async for orders in broker.order_stream():
+    if connections:
+      res: dict[str, str | OrdersList] = {"type": "orders_list","data": orders}
+      try:
+          await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
+      except Exception as e:
+        logging.error(f"Error during broadcast: {e}")
 
 async def ws_server():
   async with serve(new_connection, "", 8000) as server:
@@ -155,7 +161,9 @@ async def ws_server():
 
 
 async def run_ws_server():
+  broker = FakeBroker()
   server_future = ws_server()
-  asyncio.create_task(broadcast_price())
+  asyncio.create_task(broadcast_price(broker))
+  asyncio.create_task(broadcast_orders_list(broker))
   await server_future
   # asyncio.gather(*[data_future, server_future])
