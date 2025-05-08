@@ -3,4 +3,5 @@ credenciales*
 env
 datos
 *.csv
+*.log
 __pycache__
