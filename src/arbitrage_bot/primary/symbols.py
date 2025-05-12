@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 
-from arbitrage_bot.interfaces import (BymaTicker,
+from src.arbitrage_bot.interfaces import (BymaTicker,
                                                      MepKeyDictionary)
 
 type PrimarySymbol = str
@@ -12,9 +12,10 @@ def extract_ticker(symbol: PrimarySymbol):
   sym = symbol.split(" - ")
   return sym[2]
 
+# src\arbitrage_bot\data\instruments\veta_instruments.pkl
 class SymbolsMannager:
   def __init__(self, broker: str):
-    self.file_path = f'./data/instruments/{broker}_instruments.pkl' # TODO: Check if path is correct
+    self.file_path = f'src/arbitrage_bot/data/instruments/{broker}_instruments.pkl' # TODO: Check if path is correct
     instruments = pd.read_pickle(self.file_path)
     split_index = instruments.index.str.split(' - ', expand=True)
 

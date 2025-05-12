@@ -57,7 +57,7 @@ class Response(TypedDict):
   usd: float
 async def price_handler():
   portfolio = Portfolio()
-  sm = symbols.SymbolsMannager("veta")
+  sm = SymbolsMannager("veta")
   broker = FakeBroker()
 
   subscribe_tickers_list = []
@@ -117,7 +117,7 @@ async def new_connection(ws: ServerConnection):
     logging.info(f"New client {ws} connected")
     try:
         connections.append(ws)
-        async for msg in ws:
+        async for _ in ws:
             pass
     except websockets.exceptions.ConnectionClosed:
         print('Client desconnected')
@@ -129,7 +129,7 @@ async def broadcast_price():
   async for res in price_handler():
     if connections:
         try:
-            await asyncio.gather(*(client.send(json.dumps(res)) for client in connections if None != client))
+            await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
         except Exception as e:
             print(e)
 
