@@ -77,8 +77,15 @@ class WSClient(APIClient):
         logging.debug(f"SENDED SUBSCRIPTION STRING")
         async for message in ws:
           logging.debug(f"RECEIVED MESSAGE:\n{message}")
-          price = WSClient._parse_message(message)
-          yield price
+          try:
+            price = WSClient._parse_message(message)
+            yield price
+          except TypeError as e:
+            logging.error(f"Error parsing message \n {message}\n {e}")
+            pass
+          except IndexError as e:
+            logging.error(f"Error parsing message \n {message}\n {e}")
+            pass
     except InvalidURI as e:
       logging.error("Check that you are logged in before running the server")
       raise e
