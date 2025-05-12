@@ -1,5 +1,6 @@
-from ..Interfaces import BymaTicker, MepKey
-from .OrderBook import OrderBook
+from src.arbitrage_bot.arbitrage.order_book import OrderBook
+from src.arbitrage_bot.interfaces import BymaTicker, MepKey
+
 
 class PositionIncoherence(Exception):
   """Errors related to assets position"""
@@ -14,16 +15,20 @@ class Portfolio:
     # self.BondArbitrage = []
   def depositARS(self, amount: float):
     self.ars += amount
+
   def depositUSD(self, amount: float):
     self.usd += amount
+
   def removeARS(self, amount: float):
     if self.ars < amount:
       raise ValueError(f"Can't remove {amount} ARS, because there are not enough ARS")
     self.ars -= amount
+
   def removeUSD(self, amount: float):
     if self.usd < amount:
       raise ValueError(f"Can't remove {amount} USD, because there are not enough USD")
     self.usd -= amount
+
   def hasParking(self, ticker: MepKey, amount: int):
     if len(self.assets_parking) == 0:
       return False
@@ -36,29 +41,36 @@ class Portfolio:
     if amount > self.assets_parking[ticker]:
       return False
     return True
+    
+  # TODO: Negate the if and avoid "return None"
   def addAssets(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_position):
       self.assets_position[ticker] = volume
-      return
+      return None
+    self.assets_position[ticker] += volume  
+    
 
-    self.assets_position[ticker] += volume
+  # TODO: Negate the if and avoid "return None"
   def addParking(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_parking):
       self.assets_parking[ticker] = volume
-      return
-
+      return None
     self.assets_parking[ticker] += volume
+
+  # TODO: Negate the if and avoid "return None"
   def removeParking(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_parking):
       raise KeyError(f"Can't remove {volume} bonds from {ticker}, because it's not in the portfolio")
     if self.assets_parking[ticker] <= volume:
       self.assets_parking[ticker] = 0
-      return
+      return None
     self.assets_parking[ticker] -= volume
+
+  # TODO: Negate the if and avoid "return None" 
   def removeAssets(self, ticker: BymaTicker, volume: int):
     if not (ticker in self.assets_position):
       raise KeyError(f"Can't remove {volume} bonds from {ticker}, because it's not in the portfolio")
     if self.assets_position[ticker] <= volume:
       self.assets_position[ticker] = 0
-      return
+      return None
     self.assets_position[ticker] -= volume

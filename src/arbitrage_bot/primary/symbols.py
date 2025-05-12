@@ -1,8 +1,9 @@
-import pandas as pd
 import logging
 
-from src.Interfaces import BymaTicker
-from src.Interfaces.MepKeyDictionary import MepKeyDictionary
+import pandas as pd
+
+from src.arbitrage_bot.interfaces import (BymaTicker,
+                                                     MepKeyDictionary)
 
 type PrimarySymbol = str
 
@@ -11,9 +12,10 @@ def extract_ticker(symbol: PrimarySymbol):
   sym = symbol.split(" - ")
   return sym[2]
 
+# src\arbitrage_bot\data\instruments\veta_instruments.pkl
 class SymbolsMannager:
   def __init__(self, broker: str):
-    self.file_path = f'./instruments/{broker}_instruments.pkl'
+    self.file_path = f'src/arbitrage_bot/data/instruments/{broker}_instruments.pkl' # TODO: Check if path is correct
     instruments = pd.read_pickle(self.file_path)
     split_index = instruments.index.str.split(' - ', expand=True)
 
@@ -22,6 +24,17 @@ class SymbolsMannager:
     symbols.columns = ['market', 'exchange', 'ticker', "type"]
     self.symbols = symbols
   
+  def has24hs(self, ticker: BymaTicker):
+    return self.symbols[(self.symbols['ticker'] == ticker) & (self.symbols['type'] == '24hs')].shape[0] > 0
+
+  def hasCI(self, ticker: BymaTicker):
+    return self.symbols[(self.symbols['ticker'] == ticker) & (self.symbols['type'] == 'CI')].shape[0] > 0
+
+  def get_24hs_tickers(self, tickers: list[BymaTicker]):
+    return list(set([t for t in tickers if self.has24hs(t)]))
+  
+  def get_CI_tickers(self, tickers: list[BymaTicker]):
+    return list(set([t for t in tickers if self.hasCI(t)]))
 
   def get24hs(self, ticker: BymaTicker):
     # Filter the rows with ticker = "AL30" and type = "24hs"

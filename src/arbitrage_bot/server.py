@@ -1,19 +1,24 @@
 import asyncio
 import json
 import logging
+from dataclasses import asdict
 from typing import AsyncGenerator, TypedDict
-from websockets import ServerConnection
+from datetime import datetime
+
 import websockets
+from websockets import ServerConnection
 from websockets.asyncio.server import serve
-from dataclasses import asdict 
 
-from src.arbitrage.Strategies import MepListStrategy
 # from src.arbitrage.Price import MepPrice 
-from src.arbitrage.Portfolio import Portfolio
-from src.arbitrage.BrokerInterface import BrokerInterface
-from src.primary import symbols
-from src.primary.client.websocket import WSClient
+from src.arbitrage_bot.arbitrage.prices import BymaPrice
+from src.arbitrage_bot.arbitrage.portfolio import Portfolio
+from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
+from src.arbitrage_bot.interfaces import BrokerInterface
+from src.arbitrage_bot.primary.clients import WSClient
+from src.arbitrage_bot.primary.symbols import *
 
+
+type OrdersList = list[OrderRow]
 class OrderRow(TypedDict):
   ticker: str
   action: str
@@ -22,8 +27,9 @@ class OrderRow(TypedDict):
   cost: float
 class FakeBroker(BrokerInterface):
   def __init__(self):
-    self.orders_list: list[OrderRow] = []
-    pass
+    self.orders_list: OrdersList = []
+    self._order_queue: asyncio.Queue[OrdersList] = asyncio.Queue()
+
   def buy(self, ticker: str, quantity: int, price:float):
     values: OrderRow = {
       "ticker":ticker,
@@ -35,6 +41,8 @@ class FakeBroker(BrokerInterface):
     
     logging.info("On Buy: %s", values)
     self.orders_list.append(values)
+    asyncio.create_task(self._order_queue.put(self.orders_list.copy()))
+
   def sell(self, ticker: str, quantity: int, price: float):
     values: OrderRow = {
       "ticker":ticker,
@@ -45,18 +53,44 @@ class FakeBroker(BrokerInterface):
       }
     logging.info("On Sell: %s", values)
     self.orders_list.append(values)
+    asyncio.create_task(self._order_queue.put(self.orders_list.copy()))
 
+  async def order_stream(self) -> AsyncGenerator[OrdersList, None]:
+    """
+    An async generator that yields the updated orders list after each buy or sell action.
+    
+    Yields:
+        A copy of the current orders list
+    """
+    while True:
+        orders = await self._order_queue.get()
+        yield orders
 
-class Response(TypedDict):
+# TODO: transform this into a fuckin class
+current_run = f"./logs/prices_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+current_run_cols = ["ticker", "datetime", "bid", "ask"]
+tickers_log: list[BymaTicker] = []
+datetime_log: list[datetime] = []
+ask_log: list[float] = []
+bid_log: list[float] = []
+
+async def save_new_price(price: BymaPrice):
+    tickers_log.append(price.byma_ticker)
+    datetime_log.append(datetime.now())
+    ask_log.append(price.ask)
+    bid_log.append(price.bid)
+    
+    df = pd.DataFrame({"ticker": tickers_log, "datetime": datetime_log, "bid": bid_log, "ask": ask_log})
+    df.to_csv(current_run)
+
+class StrategyResponse(TypedDict):
   ordered_mep_bid: list[dict[str, str]]
   ordered_mep_ask: list[dict[str, str]]
-  orders_list: list[OrderRow]
   ars: float
   usd: float
-async def price_handler():
+async def price_handler(broker: FakeBroker):
   portfolio = Portfolio()
-  sm = symbols.SymbolsMannager("veta")
-  broker = FakeBroker()
+  sm = SymbolsMannager("veta")
 
   subscribe_tickers_list = []
   with open('./tickers.txt', 'r') as file:
@@ -84,8 +118,12 @@ async def price_handler():
     
     portfolio.order_book.updatePrice(price)
     
+    # only gods knows why is this here
+    # TODO: comment this
     if portfolio.order_book.count() < 2:
       continue
+
+    asyncio.create_task(save_new_price(price))
 
     loop = asyncio.get_running_loop()
     tickers_list = portfolio.order_book.get_ticker_lists()
@@ -96,40 +134,48 @@ async def price_handler():
     except ValueError as e: # type: ignore
       # pass
       continue
-    orders_list = broker.orders_list
 
     ordered_mep_bid = [asdict(x) for x in mep_list_strategy.last_ordered_bid]
     ordered_mep_ask = [asdict(x) for x in mep_list_strategy.last_ordered_ask]
     # orders_list_dict = [asdict(x) for x in orders_list]
-    response: Response = {
+    response: StrategyResponse = {
       "ordered_mep_bid": ordered_mep_bid,
       "ordered_mep_ask": ordered_mep_ask,
-      "orders_list": orders_list, 
       "ars": portfolio.ars, 
       "usd": portfolio.usd
     }
     yield response
 
-connections = []
+connections : list[ServerConnection] = [] # Added type
 async def new_connection(ws: ServerConnection):
     logging.info(f"New client {ws} connected")
     try:
         connections.append(ws)
-        async for msg in ws:
+        async for _ in ws:
             pass
     except websockets.exceptions.ConnectionClosed:
-        print('Client desconnected')
+        logging.info('Client desconnected')
     finally:
         if ws in connections:
             connections.remove(ws) 
 
-async def broadcast_price():
-  async for res in price_handler():
+async def broadcast_price(broker: FakeBroker):
+  async for strategy_response in price_handler(broker):
     if connections:
-        try:
-            await asyncio.gather(*(client.send(json.dumps(res)) for client in connections if None != client))
-        except Exception as e:
-            print(e)
+      try:
+          res: dict[str, str | StrategyResponse] = {"type": "strategy_response", "data": strategy_response}
+          await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
+      except Exception as e:
+          logging.error(f"Error during broadcast: {e}")  
+
+async def broadcast_orders_list(broker: FakeBroker):
+  async for orders in broker.order_stream():
+    if connections:
+      res: dict[str, str | OrdersList] = {"type": "orders_list","data": orders}
+      try:
+          await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
+      except Exception as e:
+        logging.error(f"Error during broadcast: {e}")
 
 async def ws_server():
   async with serve(new_connection, "", 8000) as server:
@@ -139,7 +185,12 @@ async def ws_server():
 
 
 async def run_ws_server():
+  broker = FakeBroker()
   server_future = ws_server()
-  asyncio.create_task(broadcast_price())
+  asyncio.create_task(broadcast_price(broker))
+  asyncio.create_task(broadcast_orders_list(broker))
   await server_future
   # asyncio.gather(*[data_future, server_future])
+
+# TODO:
+# logging.info and logging.error writes to a file "bot_log_{date}_{hour:min:sec}.log"

@@ -1,4 +1,4 @@
-from ..creds import loadCreds
+from src.arbitrage_bot.primary.creds import load_creds
 
 url = {
   "remarkets": "api.remarkets.primary.com.ar",
@@ -11,4 +11,4 @@ class APIClient:
   ):
     self.http_url = f"https://{url[broker]}"
     self.ws_url = f"wss://{url[broker]}"
-    self.token = loadCreds(broker)["token"]
+    self.token = load_creds(broker)["token"]
