@@ -1,17 +1,15 @@
-from typing import Optional
 import pandas as pd
 
-# from src.primary.client.http import HTTPClient
-# from src.arbitrage.Price import BymaPrice 
+# TODO: Think a better name for this .py
+# TODO: Are these functions being used? 
 
-
-def createInstrumentsTable(data):
+def createInstrumentsTable(data : pd.DataFrame): # TODO: Check if data is a DataFrame,
   market = []
   symbol = []
   cficode = []
   for inst in data["instruments"]:
     market.append(inst["instrumentId"]["marketId"])
-    symbol.append(inst["instrumentId"]["symbol"])
+    symbol.append(inst["instrumentId"]["symbol"]) # TODO: Check this types
     cficode.append(inst["cficode"])
   instruments = pd.DataFrame({"market":market,"symbol":symbol,"cficode":cficode})
   instruments.set_index("symbol", inplace=True)

@@ -1,17 +1,26 @@
-import sys
 import os
+import sys
+
 # Agrega la raíz del proyecto al path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
 
-import pytest
-from src.Interfaces.BymaTickerTranslator import BymaTickerTranslator
-from src.arbitrage.Portfolio import Portfolio, PositionIncoherence
-from src.arbitrage.Price import BymaPrice, MepPrice 
-from src.arbitrage.BrokerInterface import BrokerInterface
-from src.arbitrage.Strategies import ArbitrageParams, BuyOperation, SellOperation, MepStrategy, MepListStrategy, calculateTariff, mep, corrected_mep
-from src.Interfaces.MepKeyDictionary import MepKeyDictionary
 import numpy as np
+import pytest
+
+from src.arbitrage_bot.arbitrage.portfolio import (Portfolio,
+                                                   PositionIncoherence)
+from src.arbitrage_bot.arbitrage.prices import BymaPrice, MepPrice
+from src.arbitrage_bot.arbitrage.strategies import (ArbitrageParams,
+                                                    BuyOperation,
+                                                    MepListStrategy,
+                                                    MepStrategy, SellOperation,
+                                                    calculateTariff,
+                                                    corrected_mep, mep)
+from src.arbitrage_bot.interfaces import (BrokerInterface,
+                                          BymaTickerTranslator,
+                                          MepKeyDictionary)
+
 
 class TestBroker(BrokerInterface):
   def __init__(self):
@@ -31,7 +40,7 @@ class TestBroker(BrokerInterface):
 byma_translator = BymaTickerTranslator("veta")
 
 @pytest.fixture
-def setup_TestMepStrategy():
+def setup_TestMepStrategy(): # TODO: Type this.
   broker = TestBroker()
   mep_strategy = MepStrategy(
      broker=broker, 

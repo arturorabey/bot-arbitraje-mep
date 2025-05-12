@@ -1,20 +1,22 @@
 import asyncio
 import json
 import logging
+from dataclasses import asdict
 from typing import AsyncGenerator, TypedDict
-import pandas as pd
-from websockets import ServerConnection
-import websockets
-from websockets.asyncio.server import serve
-from dataclasses import asdict 
-
-from src.arbitrage.Strategies import BymaPrice, MepListStrategy
-# from src.arbitrage.Price import MepPrice 
-from src.arbitrage.Portfolio import Portfolio
-from src.arbitrage.BrokerInterface import BrokerInterface, BymaTicker
-from src.primary import symbols
-from src.primary.client.websocket import WSClient
 from datetime import datetime
+
+import websockets
+from websockets import ServerConnection
+from websockets.asyncio.server import serve
+
+# from src.arbitrage.Price import MepPrice 
+from src.arbitrage_bot.arbitrage.prices import BymaPrice
+from src.arbitrage_bot.arbitrage.portfolio import Portfolio
+from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
+from src.arbitrage_bot.interfaces import BrokerInterface
+from src.arbitrage_bot.primary.clients import WSClient
+from src.arbitrage_bot.primary.symbols import *
+
 
 type OrdersList = list[OrderRow]
 class OrderRow(TypedDict):
@@ -88,7 +90,7 @@ class StrategyResponse(TypedDict):
   usd: float
 async def price_handler(broker: FakeBroker):
   portfolio = Portfolio()
-  sm = symbols.SymbolsMannager("veta")
+  sm = SymbolsMannager("veta")
 
   subscribe_tickers_list = []
   with open('./tickers.txt', 'r') as file:
@@ -144,7 +146,7 @@ async def price_handler(broker: FakeBroker):
     }
     yield response
 
-connections: list[websockets.ServerConnection] = []
+connections : list[ServerConnection] = [] # Added type
 async def new_connection(ws: ServerConnection):
     logging.info(f"New client {ws} connected")
     try:

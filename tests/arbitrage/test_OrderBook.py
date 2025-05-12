@@ -1,10 +1,13 @@
-import sys
 import os
+import sys
+
 # Agrega la raíz del proyecto al path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 import pytest
-from src.arbitrage.OrderBook import OrderBook
-from src.arbitrage.Price import BymaPrice, MepPrice
+
+from src.arbitrage_bot.arbitrage.order_book import OrderBook
+from src.arbitrage_bot.arbitrage.prices import BymaPrice, MepPrice
+
 
 class TestOrderBook:
   def test_init(self):
@@ -22,7 +25,7 @@ class TestOrderBook:
       BymaPrice(100,100, "B"),
       BymaPrice(100,100, "C"),
     ]
-    ob.updateManyPrices(prices)
+    ob.updateManyPrices(prices) # TODO: Check type inconsistency
     assert ob.get('A') == prices[0]
     assert ob.get('B') == prices[1]
     assert ob.get('C') == prices[2]
