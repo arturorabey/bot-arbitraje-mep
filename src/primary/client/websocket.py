@@ -59,8 +59,28 @@ class WSClient(APIClient):
         logging.debug(f"SENDED SUBSCRIPTION STRING")
         async for message in ws:
           logging.debug(f"RECEIVED MESSAGE:\n{message}")
-          price = parse_message(message)
-          yield price
+          # data: dict[str, Any] | None = None
+          # try:
+          #   data = json.loads(message)
+          # except json.JSONDecodeError as e:
+          #   logging.error(f"Received non-JSON message\n {e}")
+          # if data is None:
+          #   pass
+          # if data["marketData"]["OF"] is None: # type: ignore
+          #   logging.info(f"Received None OF\n {message}")
+          #   pass
+          # if data["marketData"]["BI"] is None: # type: ignore
+          #   logging.info(f"Received None OF\n {message}")
+          #   pass
+          try:
+            price = parse_message(message)
+            yield price
+          except TypeError as e:
+            logging.error(f"Error parsing message \n {message}\n {e}")
+            pass
+          except IndexError as e:
+            logging.error(f"Error parsing message \n {message}\n {e}")
+            pass
     except InvalidURI as e:
       logging.error("Check that you are logged in before running the server")
       raise e
