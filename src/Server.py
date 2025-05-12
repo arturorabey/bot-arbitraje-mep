@@ -2,17 +2,19 @@ import asyncio
 import json
 import logging
 from typing import AsyncGenerator, TypedDict
+import pandas as pd
 from websockets import ServerConnection
 import websockets
 from websockets.asyncio.server import serve
 from dataclasses import asdict 
 
-from src.arbitrage.Strategies import MepListStrategy
+from src.arbitrage.Strategies import BymaPrice, MepListStrategy
 # from src.arbitrage.Price import MepPrice 
 from src.arbitrage.Portfolio import Portfolio
-from src.arbitrage.BrokerInterface import BrokerInterface
+from src.arbitrage.BrokerInterface import BrokerInterface, BymaTicker
 from src.primary import symbols
 from src.primary.client.websocket import WSClient
+from datetime import datetime
 
 type OrdersList = list[OrderRow]
 class OrderRow(TypedDict):
@@ -62,6 +64,27 @@ class FakeBroker(BrokerInterface):
         orders = await self._order_queue.get()
         yield orders
 
+# TODO: transform this into a fuckin class
+current_run = f"./logs/run_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+current_run_cols = ["ticker", "datetime", "bid", "ask"]
+tickers_log: list[BymaTicker] = []
+datetime_log: list[datetime] = []
+ask_log: list[float] = []
+bid_log: list[float] = []
+
+def save_new_price(price: BymaPrice):
+    # global tickers_log
+    # global datetime_log
+    # global ask_log
+    # global bid_log
+
+    tickers_log.append(price.byma_ticker)
+    datetime_log.append(datetime.now())
+    ask_log.append(price.ask)
+    bid_log.append(price.bid)
+    
+    df = pd.DataFrame({"ticker": tickers_log, "datetime": datetime_log, "bid": bid_log, "ask": ask_log})
+    df.to_csv(current_run)
 
 class StrategyResponse(TypedDict):
   ordered_mep_bid: list[dict[str, str]]
@@ -98,8 +121,12 @@ async def price_handler(broker: FakeBroker):
     
     portfolio.order_book.updatePrice(price)
     
+    # only gods knows why is this here
+    # TODO: comment this
     if portfolio.order_book.count() < 2:
       continue
+
+    save_new_price(price)
 
     loop = asyncio.get_running_loop()
     tickers_list = portfolio.order_book.get_ticker_lists()

@@ -4,3 +4,4 @@ env
 datos
 *.csv
 __pycache__
+./logs/*
