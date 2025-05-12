@@ -65,19 +65,14 @@ class FakeBroker(BrokerInterface):
         yield orders
 
 # TODO: transform this into a fuckin class
-current_run = f"./logs/run_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+current_run = f"./logs/prices_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
 current_run_cols = ["ticker", "datetime", "bid", "ask"]
 tickers_log: list[BymaTicker] = []
 datetime_log: list[datetime] = []
 ask_log: list[float] = []
 bid_log: list[float] = []
 
-def save_new_price(price: BymaPrice):
-    # global tickers_log
-    # global datetime_log
-    # global ask_log
-    # global bid_log
-
+async def save_new_price(price: BymaPrice):
     tickers_log.append(price.byma_ticker)
     datetime_log.append(datetime.now())
     ask_log.append(price.ask)
@@ -126,7 +121,7 @@ async def price_handler(broker: FakeBroker):
     if portfolio.order_book.count() < 2:
       continue
 
-    save_new_price(price)
+    asyncio.create_task(save_new_price(price))
 
     loop = asyncio.get_running_loop()
     tickers_list = portfolio.order_book.get_ticker_lists()
@@ -194,3 +189,6 @@ async def run_ws_server():
   asyncio.create_task(broadcast_orders_list(broker))
   await server_future
   # asyncio.gather(*[data_future, server_future])
+
+# TODO:
+# logging.info and logging.error writes to a file "bot_log_{date}_{hour:min:sec}.log"
