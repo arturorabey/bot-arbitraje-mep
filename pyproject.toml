@@ -1,12 +1,8 @@
 [project]
 name = "arbitrage_bot"
 version = "0.1.0"
-description = "TODO: Write description"
-authors = [ 
-    { name = "TODO: name", email = "TODO: mail" }
-]
 readme = "README.md"
-requires-python = ">=3.10" TODO: check this and dependencies
+requires-python = ">=3.10" 
 dependencies = [
     "pandas",
     "websockets",
@@ -27,4 +23,4 @@ log_cli_format = "%(asctime)s [%(levelname)8s] %(message)s (%(filename)s:%(linen
 log_cli_date_format = "%Y-%m-%d %H:%M:%S"
 
 [tool.pyright]
-exclude = ["**/*ipynb"]
+exclude = ["src/analisis/arbitrage.ipynb"]
