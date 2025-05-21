@@ -14,6 +14,12 @@ class OrderBook:
   def __init__(self):
     self.orders: dict[BymaTicker|MepKey, Price] = {}
 
+  @staticmethod
+  def copy(order_book: 'OrderBook'):
+    copy_book = OrderBook()
+    copy_book.orders = dict(order_book.orders)
+    return copy_book
+  
   def count(self):
     return len(self.orders.keys())
   

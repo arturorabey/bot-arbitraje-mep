@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from src.arbitrage_bot import MepKey, get_ars_ticker, get_usd_ticker
 from src.arbitrage_bot.interfaces import BrokerInterface
-from src.arbitrage_bot.arbitrage.portfolio import Portfolio
+from src.arbitrage_bot.arbitrage.portfolio import OrderBook, Portfolio
 from src.arbitrage_bot.arbitrage.prices import *
 from src.arbitrage_bot.interfaces import MepKeyDictionary
 
@@ -63,16 +63,16 @@ class ArbitrageParams:
     self,
     to_sell: MepKey,
     to_buy: MepKey,
-    portfolio: Portfolio,
+    order_book: OrderBook,
     usd: float, 
     tariff: float, 
     ):
 
-    TOSELL_USD = portfolio.order_book.get(get_usd_ticker(to_sell))
-    TOSELL_ARS = portfolio.order_book.get(get_usd_ticker(to_sell))
+    TOSELL_USD = order_book.get(get_usd_ticker(to_sell))
+    TOSELL_ARS = order_book.get(get_ars_ticker(to_sell))
     
-    TOBUY_USD = portfolio.order_book.get(get_usd_ticker(to_buy))
-    TOBUY_ARS = portfolio.order_book.get(get_usd_ticker(to_buy))
+    TOBUY_USD = order_book.get(get_usd_ticker(to_buy))
+    TOBUY_ARS = order_book.get(get_ars_ticker(to_buy))
 
     # sell usd action
     volume_to_sell = math.floor(usd/TOSELL_USD.ask)
@@ -131,6 +131,18 @@ class MepStrategy:
     self.minimum_earnings: float = minimum_earnings
     self.money_volume = money_volume
     self.mep_dict = mep_dict 
+  
+  @staticmethod
+  def copy(strategy: 'MepStrategy'):
+    copy = MepStrategy(
+      broker=strategy.broker,
+      tariff=strategy.tariff,
+      minimum_earnings=strategy.minimum_earnings,
+      money_volume=strategy.money_volume,
+      mep_dict=strategy.mep_dict
+    )
+    return copy
+    
 
   def __validate_sell_usd_conditions(self, portfolio: Portfolio, operation: SellOperation):
     if portfolio.usd < operation.cost:
@@ -218,7 +230,7 @@ class MepStrategy:
   def run(self, portfolio: Portfolio, to_sell: MepKey, to_buy: MepKey):
     self.__validate_can_run(to_sell, to_buy)
     
-    arbitrage_params = ArbitrageParams(to_sell, to_buy, portfolio, self.money_volume, self.tariff)
+    arbitrage_params = ArbitrageParams(to_sell, to_buy, portfolio.order_book, self.money_volume, self.tariff)
 
     
     logging.info(f"Arbitrage {to_buy}/{to_sell}")
@@ -275,7 +287,7 @@ class MepListStrategy(MepStrategy):
     self.validate_can_run(portfolio, tickers)
 
     to_sell, to_buy = self.get_candidates(portfolio, tickers) 
-    params = ArbitrageParams(to_sell, to_buy, portfolio, self.money_volume, self.tariff)
+    params = ArbitrageParams(to_sell, to_buy, portfolio.order_book, self.money_volume, self.tariff)
     if self.can_arbitrate(portfolio, params):
       logging.info(f"Buy {to_buy}/{to_sell}")
       self.arbitrage(portfolio, params)

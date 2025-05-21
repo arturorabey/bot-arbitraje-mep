@@ -30,16 +30,17 @@ class Portfolio:
     self.usd -= amount
 
   def hasParking(self, ticker: MepKey, amount: int):
-    if len(self.assets_parking) == 0:
-      return False
-    if not (ticker in self.assets_parking):
-      return False
-    if not (ticker in self.assets_position):
-      raise PositionIncoherence("There is parking for this asset, but no position")
-    if self.assets_parking[ticker] > self.assets_position[ticker]:
-      raise PositionIncoherence("There is more assets in parking that in position")
-    if amount > self.assets_parking[ticker]:
-      return False
+    # Allways return true, there is no more parking anymore
+    # if len(self.assets_parking) == 0:
+    #   return False
+    # if not (ticker in self.assets_parking):
+    #   return False
+    # if not (ticker in self.assets_position):
+    #   raise PositionIncoherence("There is parking for this asset, but no position")
+    # if self.assets_parking[ticker] > self.assets_position[ticker]:
+    #   raise PositionIncoherence("There is more assets in parking that in position")
+    # if amount > self.assets_parking[ticker]:
+    #   return False
     return True
     
   # TODO: Negate the if and avoid "return None"
