@@ -102,14 +102,14 @@ async def price_handler(broker: FakeBroker):
 
   mep_list_strategy = MepListStrategy(
     broker=broker,
-    tariff=0.1,
-    minimum_earnings=0.1,
+    tariff=0,
+    minimum_earnings=0,
     money_volume=1000,
     mep_dict=mep_dict
   )
 
-  portfolio.depositARS(1_000_000)
-  portfolio.depositUSD(1_000)
+  portfolio.depositARS(100_000_000)
+  portfolio.depositUSD(1_000_000)
   
   client = WSClient("veta")
   async for price in client.run(subscribe_symbols_list):
