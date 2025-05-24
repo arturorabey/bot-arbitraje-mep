@@ -1,4 +1,5 @@
 import asyncio
+import queue
 import json
 import logging
 from dataclasses import asdict
@@ -28,7 +29,9 @@ class OrderRow(TypedDict):
 class FakeBroker(BrokerInterface):
   def __init__(self):
     self.orders_list: OrdersList = []
-    self._order_queue: asyncio.Queue[OrdersList] = asyncio.Queue()
+    # self._order_queue: asyncio.Queue[OrdersList] = asyncio.Queue()
+    self._order_queue: queue.Queue[OrdersList] = queue.Queue()
+    self.stream = True
 
   def buy(self, ticker: str, quantity: int, price:float):
     values: OrderRow = {
@@ -41,7 +44,12 @@ class FakeBroker(BrokerInterface):
     
     logging.info("On Buy: %s", values)
     self.orders_list.append(values)
-    asyncio.create_task(self._order_queue.put(self.orders_list.copy()))
+    try:
+      self._order_queue.put(self.orders_list.copy())
+    # Notice that this shouldn't throw an exception, because we are using a blocking queue.
+    except queue.Full as e:
+      logging.error("Order queue is full, unable to broadcast new order.")
+      self._order_queue.put(self.orders_list.copy())  # Retry adding the current order
 
   def sell(self, ticker: str, quantity: int, price: float):
     values: OrderRow = {
@@ -53,7 +61,13 @@ class FakeBroker(BrokerInterface):
       }
     logging.info("On Sell: %s", values)
     self.orders_list.append(values)
-    asyncio.create_task(self._order_queue.put(self.orders_list.copy()))
+    # Notice that this shouldn't throw an exception, because we are using a blocking queue.
+    try:
+      self._order_queue.put(self.orders_list.copy())
+    # Notice that this shouldn't throw an exception, because we are using a blocking queue.
+    except queue.Full as e:
+      logging.error("Order queue is full, unable to broadcast new order.")
+      self._order_queue.put(self.orders_list.copy())  # Retry adding the current order
 
   async def order_stream(self) -> AsyncGenerator[OrdersList, None]:
     """
@@ -62,9 +76,18 @@ class FakeBroker(BrokerInterface):
     Yields:
         A copy of the current orders list
     """
-    while True:
-        orders = await self._order_queue.get()
-        yield orders
+    while self.stream:
+      if not self._order_queue.empty():
+        # Get the orders list from the queue
+        try:
+          orders = self._order_queue.get(block=False)
+          yield orders
+        except queue.Empty:
+          logging.error("Order queue is empty, unable to retrieve orders.")
+          continue
+  def stop(self):
+    self.stream = False
+    logging.info("Orders stream stopped")
 
 # TODO: transform this into a fuckin class
 current_run = f"./logs/prices_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
@@ -131,7 +154,7 @@ async def price_handler(broker: FakeBroker):
     tickers_to_arbitrate = list(tickers_set & subscribe_tickers_set )
     try:
       await loop.run_in_executor(None, mep_list_strategy.run, portfolio, tickers_to_arbitrate)
-    except ValueError as e: # type: ignore
+    except ValueError as e:
       # pass
       continue
 
