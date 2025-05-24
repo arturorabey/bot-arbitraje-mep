@@ -1,7 +1,9 @@
 .credenciales
 credenciales*
 env
+data
 datos
+errors
 *.csv
 *.log
 __pycache__
