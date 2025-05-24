@@ -18,6 +18,10 @@ from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.primary.clients import WSClient
 from src.arbitrage_bot.primary.symbols import *
 
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s'
+)
 
 type OrdersList = list[OrderRow]
 class OrderRow(TypedDict):
@@ -29,7 +33,9 @@ class OrderRow(TypedDict):
 class FakeBroker(BrokerInterface):
   def __init__(self):
     self.orders_list: OrdersList = []
-    # self._order_queue: asyncio.Queue[OrdersList] = asyncio.Queue()
+    # The use of queue.Queue is because the "run" method in a "Strategy" class
+    # is executed in a separate thread, via "loop.run_executor" in
+    # "price_handler".
     self._order_queue: queue.Queue[OrdersList] = queue.Queue()
     self.stream = True
 
