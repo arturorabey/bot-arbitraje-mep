@@ -1,8 +1,11 @@
 import json
 import logging
+import queue
+import sys
 from typing import AsyncGenerator, Optional
 
 import requests
+import websockets
 from websockets import ClientConnection, Data, InvalidURI
 from websockets.asyncio.client import connect
 
@@ -33,6 +36,7 @@ class WSClient(APIClient):
   ):
     super().__init__(broker)
     self.ws: None | ClientConnection = None
+    # self.__queue = queue.Queue()
 
   @staticmethod # Made static
   def _parse_message(msg: Data):
@@ -67,6 +71,7 @@ class WSClient(APIClient):
     return json.dumps(message)
 
   async def run(self, symbols: list[str]) -> AsyncGenerator[BymaPrice | None, None]:
+    # Maybe a Queue is better for this
     try:
       async with connect(self.ws_url, additional_headers={"X-Auth-Token": self.token}) as ws:
         logging.debug("STARTED CONNECTION")
@@ -88,7 +93,20 @@ class WSClient(APIClient):
             pass
     except InvalidURI as e:
       logging.error("Check that you are logged in before running the server")
+      if self.ws:
+        await self.ws.close()
       raise e
+    except websockets.exceptions.ConnectionClosed as e:
+      logging.error("connection closed, trying to reconnect")
+      if self.ws:
+        await self.ws.close()
+      # To reconnect, create a recursive async generator.
+      async for price in self.run(symbols):
+        yield price 
+    except websockets.exceptions.InvalidMessage as e:
+      logging.error(e, exc_info=sys.exc_info())
+      # ¿Should I try to reconnect after invalid message?
+      
     
   async def stop(self):
     if self.ws is not None:

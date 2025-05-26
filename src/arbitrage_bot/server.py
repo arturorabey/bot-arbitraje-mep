@@ -3,7 +3,8 @@ import queue
 import json
 import logging
 from dataclasses import asdict
-from typing import AsyncGenerator, TypedDict
+import sys
+from typing import AsyncGenerator, Generator, TypedDict
 from datetime import datetime
 
 import websockets
@@ -30,6 +31,35 @@ class OrderRow(TypedDict):
   quantity: int
   price: float
   cost: float
+
+class OrderStorage():
+
+  current_run = f"./logs/orders_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+  current_run_cols = ["ticker", "datetime", "bid", "ask"]
+  ticker: list[BymaTicker] = []
+  _datetime: list[datetime] = []
+  action: list[str] = []
+  quantity: list[float] = []
+  price: list[float] = []
+  cost: list[float] = []
+
+  def save_new_order(self, order: OrderRow):
+    self.ticker.append(order["ticker"])
+    self._datetime.append(datetime.now())
+    self.action.append(order["action"])
+    self.quantity.append(order["quantity"])
+    self.price.append(order["price"])
+    self.cost.append(order["cost"])
+    
+    df = pd.DataFrame({
+      "ticker":self.ticker,
+      "action": self.action,
+      "quantity": self.quantity,
+      "price": self.price,
+      "cost": self.cost
+    })
+    df.to_csv(self.current_run)
+
 class FakeBroker(BrokerInterface):
   def __init__(self):
     self.orders_list: OrdersList = []
@@ -38,6 +68,7 @@ class FakeBroker(BrokerInterface):
     # "price_handler".
     self._order_queue: queue.Queue[OrdersList] = queue.Queue()
     self.stream = True
+    self.orders_storage = OrderStorage()
 
   def buy(self, ticker: str, quantity: int, price:float):
     values: OrderRow = {
@@ -55,7 +86,12 @@ class FakeBroker(BrokerInterface):
     # Notice that this shouldn't throw an exception, because we are using a blocking queue.
     except queue.Full as e:
       logging.error("Order queue is full, unable to broadcast new order.")
-      self._order_queue.put(self.orders_list.copy())  # Retry adding the current order
+      # self._order_queue.put(self.orders_list.copy())  # Retry adding the current order
+
+    try:
+      self.orders_storage.save_new_order(values)
+    except Exception as e:
+      logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
 
   def sell(self, ticker: str, quantity: int, price: float):
     values: OrderRow = {
@@ -75,6 +111,11 @@ class FakeBroker(BrokerInterface):
       logging.error("Order queue is full, unable to broadcast new order.")
       self._order_queue.put(self.orders_list.copy())  # Retry adding the current order
 
+    try:
+      self.orders_storage.save_new_order(values)
+    except Exception as e:
+      logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
+
   async def order_stream(self) -> AsyncGenerator[OrdersList, None]:
     """
     An async generator that yields the updated orders list after each buy or sell action.
@@ -82,11 +123,13 @@ class FakeBroker(BrokerInterface):
     Yields:
         A copy of the current orders list
     """
+    loop = asyncio.get_event_loop()
     while self.stream:
-      if not self._order_queue.empty():
+      is_empty = await loop.run_in_executor(None, self._order_queue.empty)
+      if not is_empty:
         # Get the orders list from the queue
         try:
-          orders = self._order_queue.get(block=False)
+          orders =  await loop.run_in_executor(None, self._order_queue.get_nowait)
           yield orders
         except queue.Empty:
           logging.error("Order queue is empty, unable to retrieve orders.")
@@ -96,21 +139,27 @@ class FakeBroker(BrokerInterface):
     logging.info("Orders stream stopped")
 
 # TODO: transform this into a fuckin class
-current_run = f"./logs/prices_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
-current_run_cols = ["ticker", "datetime", "bid", "ask"]
-tickers_log: list[BymaTicker] = []
-datetime_log: list[datetime] = []
-ask_log: list[float] = []
-bid_log: list[float] = []
 
-async def save_new_price(price: BymaPrice):
-    tickers_log.append(price.byma_ticker)
-    datetime_log.append(datetime.now())
-    ask_log.append(price.ask)
-    bid_log.append(price.bid)
-    
-    df = pd.DataFrame({"ticker": tickers_log, "datetime": datetime_log, "bid": bid_log, "ask": ask_log})
-    df.to_csv(current_run)
+class PriceStorage():
+  
+  current_run = f"./logs/prices_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+  # current_run_cols = ["ticker", "action", "quantity", "price", "cost"]
+  tickers_log: list[BymaTicker] = []
+  datetime_log: list[datetime] = []
+  ask_log: list[float] = []
+  bid_log: list[float] = []
+
+  def save_new_price(self, price: BymaPrice):
+
+    self.tickers_log.append(price.byma_ticker)
+    self.datetime_log.append(datetime.now())
+    self.ask_log.append(price.ask)
+    self.bid_log.append(price.bid)
+    try:
+      df = pd.DataFrame({"ticker": self.tickers_log, "datetime": self.datetime_log, "bid": self.bid_log, "ask": self.ask_log})
+      df.to_csv(self.current_run)
+    except ValueError as e:
+      logging.error(f"Error saving new price\n{e}", exc_info=sys.exc_info())
 
 class StrategyResponse(TypedDict):
   ordered_mep_bid: list[dict[str, str]]
@@ -141,20 +190,22 @@ async def price_handler(broker: FakeBroker):
   portfolio.depositUSD(1_000_000)
   
   client = WSClient("veta")
+  price_storage = PriceStorage()
   async for price in client.run(subscribe_symbols_list):
     if price is None:
       continue
     
     portfolio.order_book.updatePrice(price)
     
-    # only gods knows why is this here
+    # only god knows why is this here
     # TODO: comment this
     if portfolio.order_book.count() < 2:
       continue
 
-    asyncio.create_task(save_new_price(price))
-
     loop = asyncio.get_running_loop()
+
+    price_storage.save_new_price(price)
+
     tickers_list = portfolio.order_book.get_ticker_lists()
     tickers_set = set(tickers_list)
     tickers_to_arbitrate = list(tickers_set & subscribe_tickers_set )
@@ -195,7 +246,7 @@ async def broadcast_price(broker: FakeBroker):
           res: dict[str, str | StrategyResponse] = {"type": "strategy_response", "data": strategy_response}
           await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
       except Exception as e:
-          logging.error(f"Error during broadcast: {e}")  
+          logging.error(f"Error during broadcast: {e}", exc_info=sys.exc_info())  
 
 async def broadcast_orders_list(broker: FakeBroker):
   async for orders in broker.order_stream():
@@ -204,7 +255,7 @@ async def broadcast_orders_list(broker: FakeBroker):
       try:
           await asyncio.gather(*(client.send(json.dumps(res)) for client in connections))
       except Exception as e:
-        logging.error(f"Error during broadcast: {e}")
+        logging.error(f"Error during broadcast: {e}", exc_info=sys.exc_info())
 
 async def ws_server():
   async with serve(new_connection, "", 8000) as server:

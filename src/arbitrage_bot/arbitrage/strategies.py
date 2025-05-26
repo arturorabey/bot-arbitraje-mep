@@ -181,9 +181,9 @@ class MepStrategy:
     portfolio.depositUSD(operation.returns)
     
     # Remove the same quantity of B assets and parking
-    logging.info(f"Removing {operation.mep_key} parking")
-    portfolio.removeParking(operation.mep_key, operation.unit_volume)
-    portfolio.removeAssets(operation.mep_key, operation.unit_volume)
+    # logging.info(f"Removing {operation.mep_key} parking")
+    # portfolio.removeParking(operation.mep_key, operation.unit_volume)
+    # portfolio.removeAssets(operation.mep_key, operation.unit_volume)
     return
   
   def can_arbitrate(self, portfolio: Portfolio, arbitrage_params: ArbitrageParams):
@@ -198,8 +198,8 @@ class MepStrategy:
     ratio = arbitrage_params.final_usd /arbitrage_params.initial_usd
     logging.info(f"candidato {sell.mep_key}/{buy.mep_key} = {ratio}, ganancias esperadas = {self.minimum_earnings}")
     
-    if not portfolio.hasParking(buy.mep_key, buy.unit_volume):
-      return False
+    # if not portfolio.hasParking(buy.mep_key, buy.unit_volume):
+    #   return False 
 
     return True
 
