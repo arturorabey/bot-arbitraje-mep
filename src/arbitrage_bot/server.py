@@ -1,28 +1,53 @@
 import asyncio
-import queue
 import json
 import logging
-from dataclasses import asdict
+import os
+import queue
 import sys
-from typing import AsyncGenerator, Generator, TypedDict
+from dataclasses import asdict
 from datetime import datetime
+from typing import AsyncGenerator, Generator, TypedDict
 
 import websockets
 from websockets import ServerConnection
 from websockets.asyncio.server import serve
 
+from src.arbitrage_bot.arbitrage.portfolio import Portfolio
 # from src.arbitrage.Price import MepPrice 
 from src.arbitrage_bot.arbitrage.prices import BymaPrice
-from src.arbitrage_bot.arbitrage.portfolio import Portfolio
 from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.primary.clients import WSClient
 from src.arbitrage_bot.primary.symbols import *
 
+
+os.makedirs("logs", exist_ok=True)
+PATH_LOG_TODO = ""
+log_filename = f"logs/bot_log_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.log" # all logs will be writen here.
+error_log_filename = f"logs/error_log_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.log"  # Only ERROR or CRITICAL logs will be written here
+
+
+
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s'
+    level=logging.INFO,  
+    format='%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s',
+    handlers=[
+        logging.FileHandler(log_filename),        # writes on the file
+        logging.StreamHandler(sys.stdout)         # prints on the console.
+    ]
 )
+
+error_handler = logging.FileHandler(error_log_filename)
+error_handler.setLevel(logging.ERROR) 
+error_handler.setFormatter(logging.Formatter(
+    '%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s'
+))
+
+logging.getLogger().addHandler(error_handler) # adds the error handler to the logger
+
+
+
+
 
 type OrdersList = list[OrderRow]
 class OrderRow(TypedDict):
@@ -70,9 +95,12 @@ class FakeBroker(BrokerInterface):
     self.stream = True
     self.orders_storage = OrderStorage()
 
+  def set_orders_storage(self,storage):
+    self.orders_storage = storage
+
   def buy(self, ticker: str, quantity: int, price:float):
     values: OrderRow = {
-      "ticker":ticker,
+      "ticker": ticker,
       "action": "Buy",
       "quantity": quantity,
       "price": price,
@@ -109,7 +137,7 @@ class FakeBroker(BrokerInterface):
     # Notice that this shouldn't throw an exception, because we are using a blocking queue.
     except queue.Full as e:
       logging.error("Order queue is full, unable to broadcast new order.")
-      self._order_queue.put(self.orders_list.copy())  # Retry adding the current order
+      # self._order_queue.put(self.orders_list.copy())  # Retry adding the current order TODO-migue: check retry
 
     try:
       self.orders_storage.save_new_order(values)
