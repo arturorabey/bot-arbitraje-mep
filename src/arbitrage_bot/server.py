@@ -53,6 +53,7 @@ class OrderStorage():
     
     df = pd.DataFrame({
       "ticker":self.ticker,
+      "datetime": self._datetime,
       "action": self.action,
       "quantity": self.quantity,
       "price": self.price,
