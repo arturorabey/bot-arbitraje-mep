@@ -1,6 +1,7 @@
 .credenciales
 credenciales*
 env
+.env
 data
 datos
 errors
