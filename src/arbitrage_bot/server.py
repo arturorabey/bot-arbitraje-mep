@@ -9,53 +9,54 @@ from datetime import datetime
 from typing import AsyncGenerator, Generator, TypedDict
 
 import websockets
-from websockets import ServerConnection
-from websockets.asyncio.server import serve
-
 from src.arbitrage_bot.arbitrage.portfolio import Portfolio
-# from src.arbitrage.Price import MepPrice 
 from src.arbitrage_bot.arbitrage.prices import BymaPrice
 from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.primary.clients import WSClient
 from src.arbitrage_bot.primary.symbols import *
+from websockets import ServerConnection
+from websockets.asyncio.server import serve
+
+LOGS_ERRORS = os.environ.get('LOGS_ERRORS')
+LOGS_PRICES = os.environ.get('LOGS_PRICES')
+LOGS_ORDERS = os.environ.get('LOGS_ORDERS')
+LOGS_GENERAL = os.environ.get('LOGS_GENERAL')
+
+PATHS = [LOGS_ERRORS, LOGS_PRICES, LOGS_ORDERS, LOGS_GENERAL]
+PATH_NAMES = ['LOGS_ERRORS', 'LOGS_PRICES', 'LOGS_ORDERS', 'LOGS_GENERAL']
+
+for path, name in zip(PATHS, PATH_NAMES):
+  if path is None:
+    raise ValueError(f"Environment variable {name} is not set. Please set it to 'True' or 'False'.")
+  if not os.path.exists(path):
+    os.makedirs(path, exist_ok=True)
+    raise ValueError(f"Path {path} does not exist. Please create it before running the bot.")
 
 
+logs_filename = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.log" # general logs will be writen here.
 
-
-LOGPATH = os.environ.get("LOGPATH", "logs")  # logs as default
-GENERAL_LOG_DIR = os.path.join(LOGPATH, "general")
-ERROR_LOG_DIR = os.path.join(LOGPATH, "errors")
-
-os.makedirs(GENERAL_LOG_DIR, exist_ok=True)
-os.makedirs(ERROR_LOG_DIR, exist_ok=True)
-
-timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
-
-log_filename = os.path.join(GENERAL_LOG_DIR, f"general_log_{timestamp}.log")
-error_log_filename = os.path.join(ERROR_LOG_DIR, f"error_log_{timestamp}.log")
-
+errors_logs_filename = os.path.join(LOGS_ERRORS,logs_filename) # type: ignore
+prices_logs_filename = os.path.join(LOGS_PRICES,logs_filename) # type: ignore
+orders_logs_filename = os.path.join(LOGS_ORDERS,logs_filename) # type: ignore
+general_logs_filename = os.path.join(LOGS_GENERAL,logs_filename) # type: ignore
 
 logging.basicConfig(
     level=logging.INFO,  
     format='%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s',
     handlers=[
-        logging.FileHandler(log_filename),        # writes on the file
+        logging.FileHandler(general_logs_filename), # writes on the file
         logging.StreamHandler(sys.stdout)         # prints on the console.
     ]
 )
 
-error_handler = logging.FileHandler(error_log_filename)
+error_handler = logging.FileHandler(errors_logs_filename)
 error_handler.setLevel(logging.ERROR) 
 error_handler.setFormatter(logging.Formatter(
     '%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s'
 ))
 
 logging.getLogger().addHandler(error_handler) # adds the error handler to the logger
-
-
-
-
 
 type OrdersList = list[OrderRow]
 class OrderRow(TypedDict):
@@ -67,7 +68,7 @@ class OrderRow(TypedDict):
 
 class OrderStorage():
 
-  current_run = f"./logs/orders_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+  current_run = orders_logs_filename
   current_run_cols = ["ticker", "datetime", "bid", "ask"]
   ticker: list[BymaTicker] = []
   _datetime: list[datetime] = []
@@ -162,7 +163,7 @@ class FakeBroker(BrokerInterface):
 
 class PriceStorage():
   
-  current_run = f"./logs/prices_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+  current_run = prices_logs_filename
   # current_run_cols = ["ticker", "action", "quantity", "price", "cost"]
   tickers_log: list[BymaTicker] = []
   datetime_log: list[datetime] = []
