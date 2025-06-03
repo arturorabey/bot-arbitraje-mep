@@ -19,18 +19,22 @@ from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.primary.clients import WSClient
 from src.arbitrage_bot.primary.symbols import *
+from dotenv import load_dotenv
 
+load_dotenv()
+
+LOGS_BASE = os.environ.get('LOGS_BASE')
 LOGS_ERRORS = os.environ.get('LOGS_ERRORS')
 LOGS_PRICES = os.environ.get('LOGS_PRICES')
 LOGS_ORDERS = os.environ.get('LOGS_ORDERS')
 LOGS_GENERAL = os.environ.get('LOGS_GENERAL')
 
-PATHS = [LOGS_ERRORS, LOGS_PRICES, LOGS_ORDERS, LOGS_GENERAL]
-PATH_NAMES = ['LOGS_ERRORS', 'LOGS_PRICES', 'LOGS_ORDERS', 'LOGS_GENERAL']
+PATHS = [LOGS_BASE, LOGS_ERRORS, LOGS_PRICES, LOGS_ORDERS, LOGS_GENERAL]
+PATH_NAMES = ['LOGS_BASE', 'LOGS_ERRORS', 'LOGS_PRICES', 'LOGS_ORDERS', 'LOGS_GENERAL']
 
 for path, name in zip(PATHS, PATH_NAMES):
   if path is None:
-    raise ValueError(f"Environment variable {name} is not set. Please set it to 'True' or 'False'.")
+    raise ValueError(f"Environment variable {name} is not set.")
   if not os.path.exists(path):
     os.makedirs(path, exist_ok=True)
     raise ValueError(f"Path {path} does not exist. Please create it before running the bot.")
@@ -308,7 +312,3 @@ async def run_ws_server():
   asyncio.create_task(broadcast_price(broker))
   asyncio.create_task(broadcast_orders_list(broker))
   await server_future
-  # asyncio.gather(*[data_future, server_future])
-
-# TODO:
-# logging.info and logging.error writes to a file "bot_log_{date}_{hour:min:sec}.log"
