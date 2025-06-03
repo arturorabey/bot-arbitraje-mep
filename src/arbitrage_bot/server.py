@@ -23,21 +23,20 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-LOGS_BASE = os.environ.get('LOGS_BASE')
+LOGS_ROOT = os.environ.get('LOGS_ROOT')
 LOGS_ERRORS = os.environ.get('LOGS_ERRORS')
 LOGS_PRICES = os.environ.get('LOGS_PRICES')
 LOGS_ORDERS = os.environ.get('LOGS_ORDERS')
 LOGS_GENERAL = os.environ.get('LOGS_GENERAL')
 
-PATHS = [LOGS_BASE, LOGS_ERRORS, LOGS_PRICES, LOGS_ORDERS, LOGS_GENERAL]
-PATH_NAMES = ['LOGS_BASE', 'LOGS_ERRORS', 'LOGS_PRICES', 'LOGS_ORDERS', 'LOGS_GENERAL']
+PATHS = [LOGS_ROOT, LOGS_ERRORS, LOGS_PRICES, LOGS_ORDERS, LOGS_GENERAL]
+PATH_NAMES = ['LOGS_ROOT', 'LOGS_ERRORS', 'LOGS_PRICES', 'LOGS_ORDERS', 'LOGS_GENERAL']
 
 for path, name in zip(PATHS, PATH_NAMES):
   if path is None:
     raise ValueError(f"Environment variable {name} is not set.")
   if not os.path.exists(path):
     os.makedirs(path, exist_ok=True)
-    raise ValueError(f"Path {path} does not exist. Please create it before running the bot.")
 
 logs_filename = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.log" # general logs will be writen here.
 
