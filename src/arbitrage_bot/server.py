@@ -9,17 +9,15 @@ from datetime import datetime
 from typing import AsyncGenerator, Generator, TypedDict
 
 import websockets
-from websockets import ServerConnection
-from websockets.asyncio.server import serve
-
 from src.arbitrage_bot.arbitrage.portfolio import Portfolio
-# from src.arbitrage.Price import MepPrice 
 from src.arbitrage_bot.arbitrage.prices import BymaPrice
 from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.primary.clients import WSClient
 from src.arbitrage_bot.primary.symbols import *
 from dotenv import load_dotenv
+from websockets import ServerConnection
+from websockets.asyncio.server import serve
 
 load_dotenv()
 
@@ -38,6 +36,7 @@ for path, name in zip(PATHS, PATH_NAMES):
   if not os.path.exists(path):
     os.makedirs(path, exist_ok=True)
     raise ValueError(f"Path {path} does not exist. Please create it before running the bot.")
+
 
 logs_filename = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.log" # general logs will be writen here.
 
@@ -120,16 +119,9 @@ class FakeBroker(BrokerInterface):
       "price": price,
       "cost": price * quantity
       }
-    
     logging.info("On Buy: %s", values)
     self.orders_list.append(values)
-    try:
-      self._order_queue.put(self.orders_list.copy())
-    # Notice that this shouldn't throw an exception, because we are using a blocking queue.
-    except queue.Full as e:
-      logging.error("Order queue is full, unable to broadcast new order.")
-      # self._order_queue.put(self.orders_list.copy())  # Retry adding the current order
-
+    self._order_queue.put(self.orders_list.copy())
     try:
       self.orders_storage.save_new_order(values)
     except Exception as e:
@@ -145,14 +137,7 @@ class FakeBroker(BrokerInterface):
       }
     logging.info("On Sell: %s", values)
     self.orders_list.append(values)
-    # Notice that this shouldn't throw an exception, because we are using a blocking queue.
-    try:
-      self._order_queue.put(self.orders_list.copy())
-    # Notice that this shouldn't throw an exception, because we are using a blocking queue.
-    except queue.Full as e:
-      logging.error("Order queue is full, unable to broadcast new order.")
-      # self._order_queue.put(self.orders_list.copy())  # Retry adding the current order TODO-migue: check retry
-
+    self._order_queue.put(self.orders_list.copy())
     try:
       self.orders_storage.save_new_order(values)
     except Exception as e:
@@ -161,21 +146,19 @@ class FakeBroker(BrokerInterface):
   async def order_stream(self) -> AsyncGenerator[OrdersList, None]:
     """
     An async generator that yields the updated orders list after each buy or sell action.
-    
     Yields:
         A copy of the current orders list
     """
     loop = asyncio.get_event_loop()
-    while self.stream:
-      is_empty = await loop.run_in_executor(None, self._order_queue.empty)
-      if not is_empty:
-        # Get the orders list from the queue
-        try:
-          orders =  await loop.run_in_executor(None, self._order_queue.get_nowait)
-          yield orders
-        except queue.Empty:
-          logging.error("Order queue is empty, unable to retrieve orders.")
-          continue
+    while self.stream:       
+      # Get the orders list from the queue
+      try:
+        orders =  await loop.run_in_executor(None, self._order_queue.get_nowait) 
+        yield orders
+      except queue.Empty:
+        logging.error("Order queue is empty, unable to retrieve orders.")
+        yield [] # Returns an empty order list
+
   def stop(self):
     self.stream = False
     logging.info("Orders stream stopped")
