@@ -13,7 +13,7 @@ from src.arbitrage_bot.arbitrage.portfolio import Portfolio
 from src.arbitrage_bot.arbitrage.prices import BymaPrice
 from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
 from src.arbitrage_bot.interfaces import BrokerInterface
-from src.arbitrage_bot.primary.clients import WSClient
+from src.arbitrage_bot.primary.clients import WSMarketDataClient
 from src.arbitrage_bot.primary.symbols import *
 from dotenv import load_dotenv
 from websockets import ServerConnection
@@ -214,7 +214,7 @@ async def price_handler(broker: FakeBroker):
   portfolio.depositARS(100_000_000)
   portfolio.depositUSD(1_000_000)
   
-  client = WSClient("veta")
+  client = WSMarketDataClient("veta")
   price_storage = PriceStorage()
   async for price in client.run(subscribe_symbols_list):
     if price is None:

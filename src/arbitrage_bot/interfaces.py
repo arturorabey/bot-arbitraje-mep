@@ -73,7 +73,6 @@ class MepKeyDictionary:
   def isInside(self, ticker:str):
     return ticker in self.__dict
   
-
 class BrokerInterface():
   byma_traslator: BymaTickerTranslator
   @abstractmethod
@@ -85,3 +84,6 @@ class BrokerInterface():
   @abstractmethod
   def sell(self, ticker: BymaTicker, quantity: int, price: float):
     pass
+
+
+ 

@@ -3,7 +3,7 @@ import os
 # Agrega la raíz del proyecto al path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
-from src.arbitrage_bot.primary.clients import WSClient
+from src.arbitrage_bot.primary.clients import WSMarketDataClient
 import pytest
 
 from src.arbitrage_bot.primary.symbols import SymbolsMannager
@@ -36,7 +36,7 @@ def test_parse_message():
       }
   }
   """
-  res = WSClient._parse_message(msg) # type: ignore # May ignore this warning for this test
+  res = WSMarketDataClient._parse_message(msg) # type: ignore # May ignore this warning for this test
   assert res is not None
   assert res.byma_ticker == "GD29"
   assert res.bid == 188
@@ -48,7 +48,7 @@ async def no_test_client():
   sm = SymbolsMannager("veta")
   tickers = ["AL30","GD30","AL30D"]
   symbols = [sm.getARSCI(x) for x in tickers]
-  client = WSClient("veta")
+  client = WSMarketDataClient("veta")
   count = 0
   LOGGER.info(f"SYMBOS:\n{str(symbols)}")
   LOGGER.info("Started connection")
