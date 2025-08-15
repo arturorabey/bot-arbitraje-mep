@@ -191,6 +191,7 @@ class StrategyResponse(TypedDict):
   ordered_mep_ask: list[dict[str, str]]
   ars: float
   usd: float
+  
 async def price_handler(broker: FakeBroker):
   portfolio = Portfolio()
   sm = SymbolsMannager("veta")

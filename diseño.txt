@@ -1,0 +1,74 @@
+
+1
+Requerimientos
+R1 Debe funcionar en un contexto síncrono
+Será llamado por una clase de tipo Strategy cuyo método Strategy.run() se ejecuta dentro de un
+thread, por lo tanto las peticiones que haga serán en serie.
+R2 Debe registrar las órdenes creadas
+Cada órden debe poder tener un seguimiento, en los siguientes aspectos:
+R2.1 Tiene que poder relacionarse a la ejecución de una estrategia.
+R2.2 Tiene que poder seguirse su estado de ejecución:
+R2.2.1 Error
+R2.2.2 Aceptado
+R2.2.3 Rechazado
+R2.2.4 Completo
+R2.2.5 Incompleto
+R3 Debe manejar los estados de las órdenes creadas
+• Si hay un error o es rechazada, debe cancelar todas las órdenes relacionadas a la ejecución de esa
+estrategia.
+• Si todas las órdenes relacionadas a la ejecución de una estrategia están completas, debe informarse
+marcarse el Estado de la ejecución de la estrategia cómo completa
+Información que brinda la API de Primary
+Emición de órdenes
+Al emitir una orden cómo respuesta obtenemos un objeto JSON con dos propiedades: status y
+order.
+• Si status == "Ok" la orden fue creada con éxito. De lo contrario, no.
+Estado de órdenes
+Al pedir el Estado de una órden (ya sea en WS o mediante HTTP con ClientOrderID u OrderID) se
+devuelve un JSON con la clave status que puede tener varios valores.
+• PENDING_NEW: se creó la órden y aún no fue aceptada
+• NEW: se creó la órden y fue aceptada
+• REJECTED: no se pudo crear la orden, en la clave text se encuentra la razón
+• CANCELED: sólo ocurre si se envía una request para cancelar una orden, es decir, la debe cancelar el
+propio sistema
+• FILLED: La orden fue operada con éxito.
+Implementación
+Las órdenes serán creadas a través de HTTP, por la clase Cliente. Esta clase utilizará la librería
+requests, nativa de Python, para realizar cada petición HTTP. Los métodos de requests son
+sincrónicos, por lo tanto resuelve R1.
+Las órdenes serán controladas a través de websocket. Por lo tanto necesitamos una clase que permite
+relación cada órden creada con un identificador de la estrategia ejecutada (que puede ser el
+timestamp), que controle sí son completadas o no.
+Lo cual implica dos cosas: 1) La instancia de Broker que emita las órdenes debe recibir cómo
+parámetro para los métodos sell y buy un strategy_run_id que sea el timestamp creado para esa
+ejecución.PrimaryOrder
++ OrderID
++ ClientOrderId
++ Status
+StrategyExecution
++ PrimaryOrder buy_order
++ PrimaryOrder sell_order
+OrderMannager
++ Dict<ID, StrategyExecution> orders
++ start()
++ stop()
+Ahora bien, la pregunta clave es ¿quién debería encargarse de la hilo que albergue el ciclo de start y
+de stop?
+Un diagrama de los procesos del sistema.
+Una descripción del estado del sistema actual.
+Todo el bot funciona en un script que se llama “server”. En él tenemos una estructura con tres
+funciones asíncronas y una clase:
+• FakeBroker
+• price_handler
+• broadcast_price
+• broadcast_orders_list
+FakeBroker
+Implementa la interfaz BrokerInterface, y por lo tanto tiene dos métodos: sell y buy. Ambos
+terminan ejecutando self._orders_queue.put(), que agregan a una cola thread-safety un elemento.
+Ésto último es importante, pues ambos métodos se ejecutan en <strategy>.run(), que a su vez es
+un método estático ejecutado dentro de un hilo en un loop asincrono (ver más adelante
+price_handler).
+tiene otros dos métodos:
+1. order_stream
+1. Obtiene el ciclo de eventos principal para funciones asíncronas.
+2. Inicia un ciclo while que se ejecuta sólo si la variable de control stream es igual a True:
