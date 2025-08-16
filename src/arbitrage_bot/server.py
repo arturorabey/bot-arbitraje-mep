@@ -111,7 +111,7 @@ class FakeBroker(BrokerInterface):
   def set_orders_storage(self,storage):
     self.orders_storage = storage
 
-  def buy(self, ticker: str, quantity: int, price:float):
+  def buy(self, ticker: str, quantity: int, price:float, exectuionId: int):
     values: OrderRow = {
       "ticker": ticker,
       "action": "Buy",
@@ -124,10 +124,13 @@ class FakeBroker(BrokerInterface):
     self._order_queue.put(self.orders_list.copy())
     try:
       self.orders_storage.save_new_order(values)
+      # Ok esto que arme mandalo ->>>
+      # <---- Ok lo recibi y lo arme´, este es tu primary_order_id
+      self.add_to_order_manager(primary_order_id, execution_id)
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
 
-  def sell(self, ticker: str, quantity: int, price: float):
+  def sell(self, ticker: str, quantity: int, price: float, exeecutionId: int):
     values: OrderRow = {
       "ticker":ticker,
       "action": "Sell",
@@ -140,6 +143,9 @@ class FakeBroker(BrokerInterface):
     self._order_queue.put(self.orders_list.copy())
     try:
       self.orders_storage.save_new_order(values)
+      # Ok esto que arme mandalo ->>>
+      # <---- Ok lo recibi y lo arme´, este es tu primary_order_id
+      self.add_to_order_manager(primary_order_id, execution_id)
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
 

@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, AsyncMock
 from src.arbitrage_bot.primary.order_mannager import OrderManager, PrimaryOrder, StrategyExecution, StrategyExecutionId
 from src.arbitrage_bot.primary.execution_reports import OrderMessage
 from websockets.exceptions import ConnectionClosedOK
+import asyncio
 
 class FakeWebSocket:
     def __init__(self):
@@ -65,46 +66,37 @@ def make_cancelled_message(order_id):
         }
     })
 
-def test_cancel_order_sets_status_cancelled():
+@pytest.mark.asyncio
+async def test_cancel_order_sets_status_cancelled():
     om = OrderManager()
     order = make_primary_order("id_101")
     assert order.status == "PENDING"
     om.cancel_order(order)
     assert order.status == "CANCELLED"
 
-def test_cancel_all_orders_on_cancelled_report(monkeypatch):
-    """
-    Si una orden viene cancelada y ninguna fue ejecutada, se deben cancelar todas.
-    """
+@pytest.mark.asyncio
+async def test_cancel_all_orders_on_cancelled_report():
     om = OrderManager()
-    # Mock order_executed para que siempre devuelva False
     om.order_executed = MagicMock(return_value=False)
-
-    # Setup: 3 órdenes en la misma ejecución de estrategia
     orders = [make_primary_order(f"id_{i}") for i in range(3)]
     exec_id = 1
     strategy_exec = StrategyExecution(id=exec_id, orders=orders)
     om.id2execution[exec_id] = strategy_exec
     for order in orders:
         om.order2strategy[order.order_id] = exec_id
-
-    # Llega un mensaje de cancelación para la primera orden
     msg = make_cancelled_message(orders[0].order_id)
-    om.process_message(msg)
-
-    # Se deben cancelar las 3 órdenes
+    await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.1)
+    consumer.cancel()
     for order in orders:
         assert order.status == "CANCELLED"
 
-def test_alert_on_cancelled_if_any_executed(monkeypatch):
-    """
-    Si una orden viene cancelada y alguna fue ejecutada, se debe levantar la alerta.
-    """
+@pytest.mark.asyncio
+async def test_alert_on_cancelled_if_any_executed():
     om = OrderManager()
     om.cancel_order = MagicMock()
     om.alert = MagicMock()
-
-    # Setup: 2 órdenes, una ejecutada
     orders = [
         make_primary_order("id_1", executed=True),
         make_primary_order("id_2", executed=False)
@@ -114,28 +106,23 @@ def test_alert_on_cancelled_if_any_executed(monkeypatch):
     om.id2execution[exec_id] = strategy_exec
     for order in orders:
         om.order2strategy[order.order_id] = exec_id
-
-    # Mock order_executed para que devuelva True si la orden tiene _executed=True
     def fake_order_executed(order):
         return getattr(order, "_executed", False)
     om.order_executed = fake_order_executed
-
-    # Llega un mensaje de cancelación para la orden no ejecutada
     msg = make_cancelled_message("id_2")
-    om.process_message(msg)
-
-    # Se debe haber llamado a alert
+    await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.1)
+    consumer.cancel()
     om.alert.assert_called_once()
 
-
-def test_process_message_with_non_cancelled_calls_action():
+@pytest.mark.asyncio
+async def test_process_message_with_non_cancelled_calls_action():
     om = OrderManager()
     order = make_primary_order("id_102")
     exec_id = 88
     om.id2execution[exec_id] = StrategyExecution(id=exec_id, orders=[order])
     om.order2strategy[order.order_id] = exec_id
-
-    # Mensaje con status diferente a CANCELLED
     msg = json.dumps({
         "type": "or",
         "orderReport": {
@@ -161,17 +148,21 @@ def test_process_message_with_non_cancelled_calls_action():
         }
     })
     om.action_on_other_orders = MagicMock()
-    om.process_message(msg)
+    await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.1)
+    consumer.cancel()
     om.action_on_other_orders.assert_called_once()
 
-def test_register_orphans_is_called_by_alert(monkeypatch):
+@pytest.mark.asyncio
+async def test_register_orphans_is_called_by_alert():
     om = OrderManager()
     om.register_orphans = MagicMock()
     om.alert()
     om.register_orphans.assert_called_once()
 
-
-def test_process_message_cancel_all_if_none_executed(monkeypatch):
+@pytest.mark.asyncio
+async def test_process_message_cancel_all_if_none_executed():
     om = OrderManager()
     orders = [make_primary_order("id_301"), make_primary_order("id_302")]
     exec_id = 56
@@ -183,7 +174,10 @@ def test_process_message_cancel_all_if_none_executed(monkeypatch):
     om.cancel_order = MagicMock(side_effect=fake_cancel_order)
     om.order_executed = MagicMock(return_value=False)
     msg = make_cancelled_message("id_301")
-    om.process_message(msg)
+    await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.1)
+    consumer.cancel()
     for order in orders:
         assert order.status == "CANCELLED"
 
@@ -195,11 +189,9 @@ def test_strategy_execution_dataclass_fields():
     assert se.orders == orders
 
 @pytest.mark.asyncio
-async def test_connect_ws_calls_process_message(monkeypatch):
+async def test_connect_ws_calls_consumer(monkeypatch):
     om = OrderManager()
-    om.process_message = MagicMock()
-
-    # Fake websocket que devuelve dos mensajes y luego lanza StopAsyncIteration
+    om._consume_messages = AsyncMock()
     class FakeWebSocket:
         def __init__(self):
             self._messages = iter(["msg1", "msg2"])
@@ -207,16 +199,58 @@ async def test_connect_ws_calls_process_message(monkeypatch):
             try:
                 return next(self._messages)
             except StopIteration:
-                raise WebSocketClosed()
+                raise Exception("Test end")
         async def __aenter__(self):
             return self
         async def __aexit__(self, exc_type, exc, tb):
             return False
-    
     monkeypatch.setattr("websockets.connect", lambda *args, **kwargs: FakeWebSocket())
+    await om.connect_ws("ws://fakeurl")
+    om._consume_messages.assert_called_once()
 
-    # Ejecuta connect_ws y espera que termine por StopIteration
-    with pytest.raises(StopIteration):
-        await om.connect_ws("ws://fakeurl")
+@pytest.mark.asyncio
+async def test_all_messages_are_processed_even_if_fast():
+    om = OrderManager()
+    om.process_message = MagicMock()
+    # Encolamos 10 mensajes rápidamente
+    for i in range(10):
+        await om._message_queue.put(f"msg_{i}")
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.2)
+    consumer.cancel()
+    # Se procesaron todos los mensajes
+    assert om.process_message.call_count == 10
+    # Se procesaron en orden
+    for idx, call in enumerate(om.process_message.call_args_list):
+        assert call.args[0] == f"msg_{idx}"
 
-    assert om.process_message.call_count == 2
+@pytest.mark.asyncio
+async def test_queue_continues_after_exception():
+    om = OrderManager()
+    # Simula que el segundo mensaje lanza excepción
+    def fake_process_message(msg):
+        if msg == "bad_msg":
+            raise ValueError("Error!")
+    om.process_message = MagicMock(side_effect=fake_process_message)
+    await om._message_queue.put("msg_1")
+    await om._message_queue.put("bad_msg")
+    await om._message_queue.put("msg_3")
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.2)
+    consumer.cancel()
+    # Se intentaron procesar los 3 mensajes
+    assert om.process_message.call_count == 3
+
+@pytest.mark.asyncio
+async def test_queue_waits_for_new_messages():
+    om = OrderManager()
+    om.process_message = MagicMock()
+    consumer = asyncio.create_task(om._consume_messages())
+    # No hay mensajes al principio
+    await asyncio.sleep(0.05)
+    assert om.process_message.call_count == 0
+    # Ahora agregamos uno
+    await om._message_queue.put("msg_1")
+    await asyncio.sleep(0.05)
+    assert om.process_message.call_count == 1
+    consumer.cancel()

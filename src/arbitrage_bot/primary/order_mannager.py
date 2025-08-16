@@ -5,6 +5,8 @@ import queue
 from dataclasses import dataclass
 from enum import Enum
 from dacite import from_dict as dacite_from_dict
+
+from arbitrage_bot.primary.clients import WSOrdersClient
 from .execution_reports import OrderMessage, OrderReport
 import json 
 
@@ -33,7 +35,7 @@ class StrategyExecution:
   id: StrategyExecutionId
   orders: list[PrimaryOrder]
 
-# Maps the strategy execution id with it's instance. No sirve para nada
+# Maps the strategy execution id with it's instance. 
 type StrategyExecutionDict = dict[StrategyExecutionId, StrategyExecution]
 
 # Maps the order with it's correspondance strategy execution
@@ -48,31 +50,56 @@ class OrderManager:
     como cancelar órdenes, levantar alertas y mantener el registro de las relaciones.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, broker) -> None:
         """
         Inicializa el OrderManager con las estructuras necesarias para mapear órdenes y ejecuciones.
         """
-        __order_qeue = queue.Queue()  # Acá van cayendo los mensajes de Primary
         self.order2strategy: OrdersDictionary = {}
         self.id2execution: StrategyExecutionDict = {}
-        # self.connect_ws() 
+        self._message_queue = asyncio.Queue()  # Cola asíncrona para mensajes
+        self.ws_client = WSOrdersClient(broker)
+        self.http_client = None # TODO: Cliente HTTP para enviar cancelaciones
 
-    async def connect_ws(self, ws_url: str):
+    async def deprecated_connect_ws(self, ws_url: str):
         """
         Conecta al WebSocket de Primary para recibir actualizaciones de órdenes.
         Procesa cada mensaje recibido llamando a process_message.
         Si ocurre un error al procesar un mensaje, lo imprime y continúa.
         Args:
             ws_url (str): URL del WebSocket de Primary.
+        A considerar: Manejar reconexiones en caso de caída del WebSocket:
+        Reconección automática con un raise ? y log.
+        El tema de la autenticacion 
         """
         async with websockets.connect(ws_url) as websocket:
             print("Conectado al WebSocket de órdenes.") 
-            while True:
-                mensaje = await websocket.recv()
-                try:
-                    self.process_message(mensaje)
-                except Exception as e:
-                    print(f"Error procesando mensaje: {e}")
+            # Lanza el consumidor en segundo plano
+            consumer_task = asyncio.create_task(self._consume_messages())
+            try:
+                while True:
+                    mensaje = await websocket.recv()
+                    await self._message_queue.put(mensaje)
+            except Exception as e:
+                print(f"Error en WebSocket: {e}")
+            finally:
+                consumer_task.cancel()
+    
+    async def connect_ws(self, ws_url: str):
+        self.ws_client.run(ws_url)
+
+    async def _consume_messages(self):
+        """
+        Toma mensajes de la cola y los procesa en orden de llegada.
+        """
+        while True:
+            # Si la cola esta vacia, espera hasta que haya un mensaje
+            mensaje = await self._message_queue.get()
+            try:
+                self.process_message(mensaje)
+            except Exception as e:
+                print(f"Error procesando mensaje: {e}")
+            finally:
+                self._message_queue.task_done()
 
     def order_executed(self, order: PrimaryOrder) -> bool:
         """
@@ -83,7 +110,8 @@ class OrderManager:
         Returns:
             bool: True si fue ejecutada, False si no.
         """
-        return False
+
+        return order.status in ["FILLED"]
 
     def register_orphans(self):
         """
@@ -92,13 +120,41 @@ class OrderManager:
         """
         pass
 
-    def alert(self):
+    def cancelable(order: PrimaryOrder) -> bool: # TODO: test
         """
-        Lógica para levantar una alerta cuando ocurre una condición crítica,
-        como la cancelación de una orden ejecutada.
+        Determina si una orden es cancelable.
+        Args:
+            order (PrimaryOrder): La orden a verificar.
+        Returns:
+            bool: True si es cancelable, False si no.
+        """
+        return order.status in ["PENDING_NEW", "NEW"]
+
+    def kill_execution(self, executionId: StrategyExecutionId): #TODO: test
+        """
+        Mata una ejecución de estrategia, cancelando todas sus órdenes.
+        Args:
+            executionId (StrategyExecutionId): ID de la ejecución a matar.
+        Raises:
+        """
+        if executionId in self.id2execution:
+            execution = self.id2execution[executionId]
+            for order in execution.orders:
+                if cancelable(order):
+                    self.cancel_order(order)
+            del self.id2execution[executionId]
+
+    def alert(self, executionId: StrategyExecutionId = None):
+        """
+        Lógica para levantar una alerta.
         """
         print("ALERT")
+        # TODO: Logica de la alerta misma.
+        # -> log.Error
+        # -> raise ExcetionAlgo
+        # -> Cualquier cosa que 
         self.register_orphans()
+        self.kill_execution(executionId)
 
     def cancel_order(self, order: PrimaryOrder):
         """
@@ -106,8 +162,14 @@ class OrderManager:
         Aquí debería implementarse la lógica HTTP real para cancelar la orden.
         Args:
             order (PrimaryOrder): La orden a cancelar.
+        Esta función tiene que ser asíncrona? 
+        E iterarse con un gather para cancelar varias órdenes a la vez?
         """
-        order.status = "CANCELLED"
+        # TOOD: Implentar mensaje HTTP a Primary para cancelar la orden.
+        self.http_client.cancel_order(order.order_id)
+
+        
+        order.status = "CANCELLED" # Chequear si esto ya repercute en order2strategy
 
     def action_on_other_orders(self, status: str):
         """
@@ -117,6 +179,8 @@ class OrderManager:
             status (str): Estado de la orden recibido.
         Raises:
             ValueError: Si se recibe un estado CANCELLED o uno desconocido.
+        
+        De mínima, un log.
         """
         if status == "PENDING_NEW":
             pass
@@ -127,7 +191,8 @@ class OrderManager:
             # self.action_executed()
             pass
         elif status == "CANCELLED":
-            # ESTO NO TIENE QUE PASAR
+            # ESTO NO TIENE QUE PASAR -> Preventiva
+            # Si pasa quizás hay una condición de carrera o un error en la lógica.
             raise ValueError("No se debe recibir un mensaje de orden CANCELLED en esta función.")
         elif status == "FILLED":
             # self.action_filled()
@@ -152,19 +217,28 @@ class OrderManager:
             text=order_report.text
         )
 
+        # TODO: Actualizo el estado de la orden
+
         if new_order_status.status == "CANCELLED":
             # Me hago de las ordenes relacionadas
             actual_strategy_execution_id = self.order2strategy[new_order_status.order_id]
             actual_strategy_execution = self.id2execution[actual_strategy_execution_id]
             execution_orders = actual_strategy_execution.orders
 
-            # Veo si levantar la alerta de cancelación
+            # Veo si levantar la alerta
             for order in execution_orders:
-                if self.order_executed(order):
+                if self.order_executed(order) and order.order_id != new_order_status.order_id: 
                     self.alert()
                     break
 
-            # Acá estamos seguros que no hubo alerta. Hay que cancelar el resto.
+            # Que pasa si alguna orden cambia de new a filled acá en el medio?
+            # Qué pasa si quiero cancelar una orden que ya fue ejecutada?
+            # En el mejor de los casos, Primary devuelve un mensaje de eror y la identidaicación
+            # No queda de este lado. Eso eliminaría el for de arriba.
+            # Si primary no te avisa, quedan los dos fors.
+
+            # Acá estamos seguros que no hubo alerta -> Todas son new o pending_new 
+            # Hay que cancelar el resto.
             for order in execution_orders:
                 self.cancel_order(order)
         else:
@@ -177,5 +251,6 @@ class OrderManager:
             order (PrimaryOrder): La orden a relacionar.
             strategy_execution_id (StrategyExecutionId): El ID de la ejecución de la estrategia.
         """ 
+        # TODO: No puede psara que desde websocket llege una orden con 
+        # un orderId que no está en order2strategy
         self.order2strategy[order.order_id] = strategy_execution_id
-
