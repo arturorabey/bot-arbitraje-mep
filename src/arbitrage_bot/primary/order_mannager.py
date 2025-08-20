@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from dacite import from_dict as dacite_from_dict
 
-from arbitrage_bot.primary.clients import WSOrdersClient
+from src.arbitrage_bot.primary.clients import HTTPClient, WSOrdersClient
 from .execution_reports import OrderMessage, OrderReport
 import json 
 
@@ -41,6 +41,28 @@ type StrategyExecutionDict = dict[StrategyExecutionId, StrategyExecution]
 # Maps the order with it's correspondance strategy execution
 type OrdersDictionary = dict[PrimaryOrderId, StrategyExecutionId]
 
+
+class DataBase:
+    """
+    Clase para manejar la base de datos.
+    Aquí se implementarán las operaciones CRUD necesarias.
+    """
+    def __init__(self):
+        self.data = []
+    
+    def save_order(self, order: PrimaryOrder, strategy_execution_id: StrategyExecutionId):
+        """
+        Guarda una orden en la base de datos.
+        Args:
+            order (PrimaryOrder): La orden a guardar.
+            strategy_execution_id (StrategyExecutionId): El ID de la ejecución de la estrategia.
+        """
+        self.data.append({
+            "order": order,
+            "strategy_execution_id": strategy_execution_id
+        })
+
+
 # Se suscribe mediante WS a las ordenes de una cuenta.
 # SE ASUME: Cuando una orden cambia de estado, Primary envía un mensaje con esa info.
 class OrderManager:
@@ -49,6 +71,9 @@ class OrderManager:
     Se encarga de recibir mensajes de estado de órdenes, procesarlos y tomar acciones
     como cancelar órdenes, levantar alertas y mantener el registro de las relaciones.
     """
+    # TODO: Agregar un logger para registrar eventos importantes.
+    # TODO: Agregar acá la base de datos sqlite.
+    # TODO: Chupar datos de VETA y correr en remarkets.
 
     def __init__(self, broker) -> None:
         """
@@ -57,10 +82,11 @@ class OrderManager:
         self.order2strategy: OrdersDictionary = {}
         self.id2execution: StrategyExecutionDict = {}
         self._message_queue = asyncio.Queue()  # Cola asíncrona para mensajes
-        self.ws_client = WSOrdersClient(broker)
-        self.http_client = None # TODO: Cliente HTTP para enviar cancelaciones
+        self.ws_client = WSOrdersClient(broker) # TODO: 
+        self.http_client = HTTPClient(broker) 
+        self.database = DataBase()  # Instancia de la base de datos
 
-    async def deprecated_connect_ws(self, ws_url: str):
+    async def connect_ws(self, ws_url: str):
         """
         Conecta al WebSocket de Primary para recibir actualizaciones de órdenes.
         Procesa cada mensaje recibido llamando a process_message.
@@ -84,8 +110,8 @@ class OrderManager:
             finally:
                 consumer_task.cancel()
     
-    async def connect_ws(self, ws_url: str):
-        self.ws_client.run(ws_url)
+    async def todo_connect_ws(self, ws_url: str):
+        self.ws_client.run()
 
     async def _consume_messages(self):
         """
@@ -117,6 +143,8 @@ class OrderManager:
         """
         Registra órdenes huérfanas (órdenes que quedaron sin ejecución asociada).
         Implementar según la lógica de negocio.
+        Pone el status de la orden como "HUERFANA" en la base de datos sql.
+        Dependencia: implementar la base de datos.
         """
         pass
 
@@ -217,14 +245,20 @@ class OrderManager:
             text=order_report.text
         )
 
-        # TODO: Actualizo el estado de la orden
+        # Me hago de las ordenes relacionadas
+        actual_strategy_execution_id = self.order2strategy[new_order_status.order_id]
+        actual_strategy_execution = self.id2execution[actual_strategy_execution_id]
+        execution_orders = actual_strategy_execution.orders
+
+        for order in execution_orders:
+            if order.order_id == new_order_status.order_id:
+                # Actualizo el estado de la orden
+                order.status = new_order_status.status
+                order.text = new_order_status.text
+                # TODO: Algo más puede cambiar? quantity, price, etc??
+                break
 
         if new_order_status.status == "CANCELLED":
-            # Me hago de las ordenes relacionadas
-            actual_strategy_execution_id = self.order2strategy[new_order_status.order_id]
-            actual_strategy_execution = self.id2execution[actual_strategy_execution_id]
-            execution_orders = actual_strategy_execution.orders
-
             # Veo si levantar la alerta
             for order in execution_orders:
                 if self.order_executed(order) and order.order_id != new_order_status.order_id: 
@@ -253,4 +287,14 @@ class OrderManager:
         """ 
         # TODO: No puede psara que desde websocket llege una orden con 
         # un orderId que no está en order2strategy
+        self.save_to_db(order, strategy_execution_id)
         self.order2strategy[order.order_id] = strategy_execution_id
+
+    def save_to_db(self, order: PrimaryOrder, strategy_execution_id: StrategyExecutionId):
+        """
+        Guarda la orden en la base de datos.
+        Args:
+            order (PrimaryOrder): La orden a guardar.
+            strategy_execution_id (StrategyExecutionId): El ID de la ejecución de la estrategia.
+        """
+        self.database.save_order(order, strategy_execution_id)
