@@ -6,21 +6,9 @@ from src.arbitrage_bot.primary.execution_reports import OrderMessage
 from websockets.exceptions import ConnectionClosedOK
 import asyncio
 
-class FakeWebSocket:
-    def __init__(self):
-        self._messages = iter(["msg1", "msg2"])
-    async def recv(self):
-        try:
-            return next(self._messages)
-        except StopIteration:
-            raise ConnectionClosedOK(code=1000, reason="Test end")
-    async def __aenter__(self):
-        return self
-    async def __aexit__(self, exc_type, exc, tb):
-        return False
 
-class WebSocketClosed(Exception):
-    pass
+# TODO: MANAGER, BASE DE DATOS, ORDENES HTTPS DE BUY SELL Y CANCELL.
+
 
 
 def make_primary_order(order_id, status="PENDING", executed=False):
@@ -66,9 +54,35 @@ def make_cancelled_message(order_id):
         }
     })
 
+def make_status_message(order_id, status, text=""):
+    return json.dumps({
+        "type": "or",
+        "orderReport": {
+            "orderId": order_id,
+            "clOrdId": f"cl_{order_id}",
+            "proprietary": "PBCP",
+            "execId": "execid",
+            "accountId": {"id": "30"},
+            "instrumentId": {"marketId": "ROFX", "symbol": "DLR/DIC23"},
+            "price": 189,
+            "orderQty": 10,
+            "ordType": "LIMIT",
+            "side": "BUY",
+            "timeInForce": "DAY",
+            "transactTime": "20230204-11:41:54",
+            "avgPx": 0,
+            "lastPx": 0,
+            "lastQty": 0,
+            "cumQty": 0,
+            "leavesQty": 10,
+            "status": status,
+            "text": text
+        }
+    })
+
 @pytest.mark.asyncio
 async def test_cancel_order_sets_status_cancelled():
-    om = OrderManager()
+    om = OrderManager('veta')
     order = make_primary_order("id_101")
     assert order.status == "PENDING"
     om.cancel_order(order)
@@ -76,7 +90,7 @@ async def test_cancel_order_sets_status_cancelled():
 
 @pytest.mark.asyncio
 async def test_cancel_all_orders_on_cancelled_report():
-    om = OrderManager()
+    om = OrderManager('veta')
     om.order_executed = MagicMock(return_value=False)
     orders = [make_primary_order(f"id_{i}") for i in range(3)]
     exec_id = 1
@@ -94,7 +108,7 @@ async def test_cancel_all_orders_on_cancelled_report():
 
 @pytest.mark.asyncio
 async def test_alert_on_cancelled_if_any_executed():
-    om = OrderManager()
+    om = OrderManager('veta')
     om.cancel_order = MagicMock()
     om.alert = MagicMock()
     orders = [
@@ -118,7 +132,7 @@ async def test_alert_on_cancelled_if_any_executed():
 
 @pytest.mark.asyncio
 async def test_process_message_with_non_cancelled_calls_action():
-    om = OrderManager()
+    om = OrderManager('veta')
     order = make_primary_order("id_102")
     exec_id = 88
     om.id2execution[exec_id] = StrategyExecution(id=exec_id, orders=[order])
@@ -156,14 +170,14 @@ async def test_process_message_with_non_cancelled_calls_action():
 
 @pytest.mark.asyncio
 async def test_register_orphans_is_called_by_alert():
-    om = OrderManager()
+    om = OrderManager('veta')
     om.register_orphans = MagicMock()
     om.alert()
     om.register_orphans.assert_called_once()
 
 @pytest.mark.asyncio
 async def test_process_message_cancel_all_if_none_executed():
-    om = OrderManager()
+    om = OrderManager('veta')
     orders = [make_primary_order("id_301"), make_primary_order("id_302")]
     exec_id = 56
     om.id2execution[exec_id] = StrategyExecution(id=exec_id, orders=orders)
@@ -181,6 +195,70 @@ async def test_process_message_cancel_all_if_none_executed():
     for order in orders:
         assert order.status == "CANCELLED"
 
+@pytest.mark.asyncio
+async def test_status_changes_to_new():
+    om = OrderManager('veta')
+    order = make_primary_order("id_1", status="PENDING")
+    exec_id = 1
+    om.id2execution[exec_id] = StrategyExecution(id=exec_id, orders=[order])
+    om.order2strategy[order.order_id] = exec_id
+    msg = make_status_message(order.order_id, "NEW", "Aceptada")
+    await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.1)
+    consumer.cancel()
+    assert order.status == "NEW"
+    assert order.text == "Aceptada"
+
+@pytest.mark.asyncio
+async def test_status_changes_to_filled():
+    om = OrderManager('veta')
+    order = make_primary_order("id_2", status="NEW")
+    exec_id = 2
+    om.id2execution[exec_id] = StrategyExecution(id=exec_id, orders=[order])
+    om.order2strategy[order.order_id] = exec_id
+    msg = make_status_message(order.order_id, "FILLED", "Completada")
+    await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.1)
+    consumer.cancel()
+    assert order.status == "FILLED"
+    assert order.text == "Completada"
+
+@pytest.mark.asyncio
+async def test_status_changes_to_rejected():
+    om = OrderManager('veta')
+    order = make_primary_order("id_3", status="PENDING")
+    exec_id = 3
+    om.id2execution[exec_id] = StrategyExecution(id=exec_id, orders=[order])
+    om.order2strategy[order.order_id] = exec_id
+    msg = make_status_message(order.order_id, "REJECTED", "No hay saldo")
+    await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.1)
+    consumer.cancel()
+    assert order.status == "REJECTED"
+    assert order.text == "No hay saldo"
+
+@pytest.mark.asyncio
+async def test_status_changes_multiple_orders():
+    om = OrderManager('veta')
+    orders = [make_primary_order(f"id_{i}", status="PENDING") for i in range(5)]
+    exec_id = 4
+    om.id2execution[exec_id] = StrategyExecution(id=exec_id, orders=orders)
+    for order in orders:
+        om.order2strategy[order.order_id] = exec_id
+    # Cambia el estado de todas a NEW
+    for order in orders:
+        msg = make_status_message(order.order_id, "NEW", "Aceptada")
+        await om._message_queue.put(msg)
+    consumer = asyncio.create_task(om._consume_messages())
+    await asyncio.sleep(0.2)
+    consumer.cancel()
+    for order in orders:
+        assert order.status == "NEW"
+        assert order.text == "Aceptada"
+
 def test_strategy_execution_dataclass_fields():
     exec_id = 123
     orders = [make_primary_order("id_401")]
@@ -190,8 +268,6 @@ def test_strategy_execution_dataclass_fields():
 
 @pytest.mark.asyncio
 async def test_connect_ws_calls_consumer(monkeypatch):
-    om = OrderManager()
-    om._consume_messages = AsyncMock()
     class FakeWebSocket:
         def __init__(self):
             self._messages = iter(["msg1", "msg2"])
@@ -204,13 +280,16 @@ async def test_connect_ws_calls_consumer(monkeypatch):
             return self
         async def __aexit__(self, exc_type, exc, tb):
             return False
+    
+    om = OrderManager('veta')
+    om._consume_messages = AsyncMock()
     monkeypatch.setattr("websockets.connect", lambda *args, **kwargs: FakeWebSocket())
     await om.connect_ws("ws://fakeurl")
     om._consume_messages.assert_called_once()
 
 @pytest.mark.asyncio
 async def test_all_messages_are_processed_even_if_fast():
-    om = OrderManager()
+    om = OrderManager('veta')
     om.process_message = MagicMock()
     # Encolamos 10 mensajes rápidamente
     for i in range(10):
@@ -226,7 +305,7 @@ async def test_all_messages_are_processed_even_if_fast():
 
 @pytest.mark.asyncio
 async def test_queue_continues_after_exception():
-    om = OrderManager()
+    om = OrderManager('veta')
     # Simula que el segundo mensaje lanza excepción
     def fake_process_message(msg):
         if msg == "bad_msg":
@@ -243,7 +322,7 @@ async def test_queue_continues_after_exception():
 
 @pytest.mark.asyncio
 async def test_queue_waits_for_new_messages():
-    om = OrderManager()
+    om = OrderManager('veta')
     om.process_message = MagicMock()
     consumer = asyncio.create_task(om._consume_messages())
     # No hay mensajes al principio
