@@ -180,8 +180,13 @@ class OrderManager:
         Registra órdenes huérfanas (órdenes que quedaron sin ejecución asociada).
         Actualiza el status en Orders_State a "ORPHAN - {old_status}".
         Si no hay status previo, lo registra como "ORPHAN - UNKNOWN".
+        PENDING -> ORPHAN - PENDING
         """
-        order.status = f"ORPHAN - {order.status}" # TODO: Check
+        old_status = order.status
+        if old_status == "FILLED":
+            order.status = f"ORPHAN - {old_status}" # TODO: Check
+        else:
+            order.status = f"ERROR - {old_status}"
         self.database.save_order(order, strategy_execution_id)
 
     def alert(self, executionId: int | None = None):
@@ -316,7 +321,7 @@ class OrderManager:
         strategy.orders.append(order)
         self.order2strategy[order.order_id] = strategy_execution_id
         
-    def action_on_other_orders(self, status: str):
+    def action_on_other_orders(self, status: str): # TODO: Agreagr logica para guardas los estados nuevos en la base de datos
         """
         Ejecuta la acción correspondiente según el estado recibido de una orden,
         excepto para el estado CANCELLED, que debe ser manejado aparte.
