@@ -11,7 +11,7 @@ class InstrumentId:
 
 @dataclass
 class OrderReport:
-    orderId: str
+    orderId: int
     clOrdId: str
     proprietary: str
     execId: str
