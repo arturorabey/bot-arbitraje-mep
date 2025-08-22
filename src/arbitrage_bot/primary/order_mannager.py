@@ -1,45 +1,40 @@
+import os
 import websockets
 import asyncio
-import queue
 # from src.arbitrage_bot.primary.clients import WSMarketDataClient
 from dataclasses import dataclass
-from enum import Enum
 from dacite import from_dict as dacite_from_dict
+import sqlite3
+
+from src.arbitrage_bot.primary.db_init import create_tables
 
 from src.arbitrage_bot.primary.clients import HTTPClient, WSOrdersClient
 from .execution_reports import OrderMessage, OrderReport
 import json 
 
-type PrimaryOrderId = str
-type PrimaryClientOrderId = str
-
-@dataclass 
-class PrimaryOrderStatus:
-  order_id: PrimaryOrderId
-  client_order_id: PrimaryClientOrderId
-  status: str
-  text: str
 
 @dataclass
-class PrimaryOrder(PrimaryOrderStatus):
-  ticker: str
+class PrimaryOrder():
+  order_id: str
+  client_order_id: str
+  status: str
   action: str
   quantity: int
   price: float
   cost: float
-
-type StrategyExecutionId = int
+  ticker: str
+  text: str
 
 @dataclass
 class StrategyExecution:
-  id: StrategyExecutionId
+  id: int
   orders: list[PrimaryOrder]
 
 # Maps the strategy execution id with it's instance. 
-type StrategyExecutionDict = dict[StrategyExecutionId, StrategyExecution]
+type StrategyExecutionDict = dict[int, StrategyExecution]
 
 # Maps the order with it's correspondance strategy execution
-type OrdersDictionary = dict[PrimaryOrderId, StrategyExecutionId]
+type OrdersDictionary = dict[str, int]
 
 
 class DataBase:
@@ -47,20 +42,61 @@ class DataBase:
     Clase para manejar la base de datos.
     Aquí se implementarán las operaciones CRUD necesarias.
     """
-    def __init__(self):
-        self.data = []
+    def __init__(self, db_path="arbitrage.db", in_memory=False):
+        if in_memory:
+            self.conn = sqlite3.connect(":memory:")
+        else:
+            # Conectamos primero, aunque no exista
+            self.conn = sqlite3.connect(db_path)   
+        create_tables(self.conn)
+        self.cursor = self.conn.cursor()
     
-    def save_order(self, order: PrimaryOrder, strategy_execution_id: StrategyExecutionId):
+    def save_execution(self, execution : StrategyExecution):
+        self.cursor.execute("""
+            INSERT OR REPLACE INTO Execution (execution_id, datetime)
+            VALUES (?, datetime('now'))
+        """, ( # TODO: Check datetime
+            int(execution.id),
+        ))
+        self.conn.commit()
+
+    def save_order(self, order: PrimaryOrder, strategy_execution_id: int):
         """
         Guarda una orden en la base de datos.
+        Sirve para guardar y actualizar por el INSERT OR REPLACE
         Args:
             order (PrimaryOrder): La orden a guardar.
             strategy_execution_id (StrategyExecutionId): El ID de la ejecución de la estrategia.
+        PRECONDICIÓN: La base de datos debe estar inicializada y las tablas creadas.
+        La ejecución existe.
         """
-        self.data.append({
-            "order": order,
-            "strategy_execution_id": strategy_execution_id
-        })
+        
+        # Insertar la orden
+        self.cursor.execute("""
+            INSERT OR REPLACE INTO Orders 
+            (order_id, execution_id, ticker, datetime, action, quantity, price, cost)
+            VALUES (?, ?, ?, datetime('now'), ?, ?, ?, ?)
+        """, ( # TODO: Ver datetime('now')
+            int(order.order_id),
+            int(strategy_execution_id),
+            str(order.ticker),
+            str(order.action),
+            int(order.quantity),
+            float(order.price),
+            float(order.cost)
+        ))
+
+        # Insertar el estado de la orden
+        self.cursor.execute("""
+            INSERT OR REPLACE INTO Orders_State (order_id, status, text)
+            VALUES (?, ?, ?)
+        """, (
+            order.order_id,
+            order.status,
+            order.text
+        ))
+        
+        self.conn.commit()
 
 
 # Se suscribe mediante WS a las ordenes de una cuenta.
@@ -75,7 +111,7 @@ class OrderManager:
     # TODO: Agregar acá la base de datos sqlite.
     # TODO: Chupar datos de VETA y correr en remarkets.
 
-    def __init__(self, broker) -> None:
+    def __init__(self, broker, db_in_memory = False) -> None:
         """
         Inicializa el OrderManager con las estructuras necesarias para mapear órdenes y ejecuciones.
         """
@@ -84,9 +120,9 @@ class OrderManager:
         self._message_queue = asyncio.Queue()  # Cola asíncrona para mensajes
         self.ws_client = WSOrdersClient(broker) # TODO: 
         self.http_client = HTTPClient(broker) 
-        self.database = DataBase()  # Instancia de la base de datos
+        self.database = DataBase(in_memory=db_in_memory)  # Instancia de la base de datos
 
-    async def connect_ws(self, ws_url: str):
+    async def old_connect_ws(self, ws_url: str):
         """
         Conecta al WebSocket de Primary para recibir actualizaciones de órdenes.
         Procesa cada mensaje recibido llamando a process_message.
@@ -110,8 +146,20 @@ class OrderManager:
             finally:
                 consumer_task.cancel()
     
-    async def todo_connect_ws(self, ws_url: str):
-        self.ws_client.run()
+    async def connect_ws(self):
+        """
+        Conecta al WebSocket de Primary usando WSOrdersClient.
+        Lanza el consumer en segundo plano y encola cada mensaje recibido.
+        """
+        # Lanzamos el consumidor en segundo plano
+        consumer_task = asyncio.create_task(self._consume_messages())
+        try:
+            async for message in self.ws_client.run():
+                await self._message_queue.put(message)
+        except Exception as e:
+            print(f"Error en WebSocket: {e}")
+        finally:
+            consumer_task.cancel()
 
     async def _consume_messages(self):
         """
@@ -121,84 +169,153 @@ class OrderManager:
             # Si la cola esta vacia, espera hasta que haya un mensaje
             mensaje = await self._message_queue.get()
             try:
-                self.process_message(mensaje)
+                await self.process_message(mensaje)
             except Exception as e:
                 print(f"Error procesando mensaje: {e}")
             finally:
                 self._message_queue.task_done()
 
-    def order_executed(self, order: PrimaryOrder) -> bool:
-        """
-        Determina si una orden fue ejecutada.
-        Por defecto devuelve False, debe ser implementado según la lógica de negocio.
-        Args:
-            order (PrimaryOrder): La orden a verificar.
-        Returns:
-            bool: True si fue ejecutada, False si no.
-        """
-
-        return order.status in ["FILLED"]
-
-    def register_orphans(self):
+    def register_order_as_orphan(self, order: PrimaryOrder, strategy_execution_id):
         """
         Registra órdenes huérfanas (órdenes que quedaron sin ejecución asociada).
-        Implementar según la lógica de negocio.
-        Pone el status de la orden como "HUERFANA" en la base de datos sql.
-        Dependencia: implementar la base de datos.
+        Actualiza el status en Orders_State a "ORPHAN - {old_status}".
+        Si no hay status previo, lo registra como "ORPHAN - UNKNOWN".
         """
-        pass
+        order.status = f"ORPHAN - {order.status}" # TODO: Check
+        self.database.save_order(order, strategy_execution_id)
 
-    def cancelable(order: PrimaryOrder) -> bool: # TODO: test
-        """
-        Determina si una orden es cancelable.
-        Args:
-            order (PrimaryOrder): La orden a verificar.
-        Returns:
-            bool: True si es cancelable, False si no.
-        """
-        return order.status in ["PENDING_NEW", "NEW"]
-
-    def kill_execution(self, executionId: StrategyExecutionId): #TODO: test
-        """
-        Mata una ejecución de estrategia, cancelando todas sus órdenes.
-        Args:
-            executionId (StrategyExecutionId): ID de la ejecución a matar.
-        Raises:
-        """
-        if executionId in self.id2execution:
-            execution = self.id2execution[executionId]
-            for order in execution.orders:
-                if cancelable(order):
-                    self.cancel_order(order)
-            del self.id2execution[executionId]
-
-    def alert(self, executionId: StrategyExecutionId = None):
+    def alert(self, executionId: int | None = None):
         """
         Lógica para levantar una alerta.
         """
         print("ALERT")
         # TODO: Logica de la alerta misma.
-        # -> log.Error
-        # -> raise ExcetionAlgo
-        # -> Cualquier cosa que 
-        self.register_orphans()
-        self.kill_execution(executionId)
 
-    def cancel_order(self, order: PrimaryOrder):
+    async def cancel_order(self, order: PrimaryOrder, actual_execution_id):
         """
-        Cancela una orden en Primary. 
-        Aquí debería implementarse la lógica HTTP real para cancelar la orden.
+        Cancela una orden en Primary y persiste la cancelación en la base de datos.
+
         Args:
             order (PrimaryOrder): La orden a cancelar.
-        Esta función tiene que ser asíncrona? 
-        E iterarse con un gather para cancelar varias órdenes a la vez?
         """
-        # TOOD: Implentar mensaje HTTP a Primary para cancelar la orden.
-        self.http_client.cancel_order(order.order_id)
+        # --- Aquí iría la lógica HTTP real para cancelar la orden ---
+        # Ejemplo (simulado):
+        # res = await self.http_client.cancel_order(order.order_id)
+        # if res.failed: raise SomeError
+        error_http_response = """
+            {
+              "status":"ERROR",
+              "description":"Order user1144733478:api doesn't exist",
+              "message":null
+            }
+            """
+        ok_http_response = """
+            {
+              "status":"OK",
+              "order":{
+                "clientId":"user14473450286174Cnl5",
+                "proprietary":"PBCP"
+              }
+            }
+        """
+        # Solo alertamos si la orden ya estaba en estado distinto a "PENDING_NEW" o "NEW"
+        print(f'cancelando {order}')
+        if order.status not in ["PENDING_NEW", "NEW"]:
+            res = json.loads(error_http_response)
+        else:
+            res = json.loads(ok_http_response)
+        # Actualizamos la orden en memoria
+        strategy_execution_id = self.order2strategy[order.order_id]
+        if res["status"] == "OK":
+            order.status = "CANCELLED"
+            order.text = "Cancelled via OrderManager" # TODO: check
+            # Persistimos la orden en la base de datos
+            self.database.save_order(order, strategy_execution_id)
+        if res["status"] == "ERROR":
+            self.alert()
+            self.register_order_as_orphan(order, strategy_execution_id)
 
+
+    async def cancel_all_orders(self, orders_to_cancel, actual_strategy_execution_id, caller = None):
+        await asyncio.gather(*(self.cancel_order(order, actual_strategy_execution_id) 
+                               for order in orders_to_cancel 
+                               if order != caller))
+
+    async def process_message(self, mensaje: str):
+        """
+        Procesa un mensaje recibido desde el WebSocket, actualiza el estado de las órdenes
+        y toma las acciones necesarias según el estado recibido.
+        Args:
+            mensaje (str): Mensaje JSON recibido desde el WebSocket.
+        """
+        data = dacite_from_dict(data_class=OrderMessage, data=json.loads(mensaje))
+        order_report = data.orderReport
+        # Me hago de las ordenes relacionadas
+        actual_strategy_execution_id = self.order2strategy[order_report.orderId]
+        actual_strategy_execution = self.id2execution[actual_strategy_execution_id]
+        execution_orders = actual_strategy_execution.orders
+         
+        actual_order: PrimaryOrder | None = None
+        for order in execution_orders:
+            if order.order_id == order_report.orderId:
+                # Actualizo el estado de la orden en memoria y en la base de datos
+                self.update_order_from_report(order, order_report, actual_strategy_execution_id)
+                actual_order = order
+                break
+        if actual_order is None:
+            # Si no se encuentra la orden, podemos loguear y salir
+            raise ValueError(f"Orden {order_report.orderId} no encontrada en la ejecución {actual_strategy_execution_id}")
+
+        if actual_order.status == "CANCELLED": # type: ignore
+            await self.cancel_all_orders(execution_orders, actual_strategy_execution_id, caller = actual_order)
+        else:
+            self.action_on_other_orders(actual_order.status) # type: ignore
+
+    def update_order_from_report(self, order: PrimaryOrder, report: OrderReport,
+                                 strategy_execution_id: int) -> None:
+        """
+        Actualiza un PrimaryOrder en base a la información de un OrderReport.
+        Modifica el objeto existente (mutación) y persiste los cambios en la base de datos.
+
+        Args:
+            order (PrimaryOrder): La orden a actualizar.
+            report (OrderReport): El report recibido del mercado/OMS.
+            db (DataBase): Instancia de la base de datos para persistir cambios.
+            strategy_execution_id (StrategyExecutionId): ID de la ejecución de la estrategia.
+        """
+        # --- Actualización en memoria ---
+        order.order_id = str(report.orderId)
+        order.client_order_id = report.clOrdId
+        order.status = report.status
+        order.action = report.side
+        order.quantity = report.orderQty
+        order.price = report.price
+        order.cost = report.orderQty * report.price
+        order.ticker = str(report.instrumentId)
+        order.text = report.text
+
+        # --- Persistir en base de datos ---
+        self.database.save_order(order, strategy_execution_id)
+
+    def add_execution(self, execution : StrategyExecution):
+        self.id2execution[execution.id] = execution
+        self.database.save_execution(execution)
+
+
+    def add_order(self, order: PrimaryOrder, strategy_execution_id: int):
+        """ 
+        Relaciona una orden con la ejecución de una estrategia.
+        Args:
+            order (PrimaryOrder): La orden a relacionar.
+            strategy_execution_id (StrategyExecutionId): El ID de la ejecución de la estrategia.
+        """ 
+        # TODO: No puede psara que desde websocket llege una orden con 
+        # un orderId que no está en order2strategy
+        self.database.save_order(order, strategy_execution_id)
+        strategy : StrategyExecution = self.id2execution[strategy_execution_id]
+        strategy.orders.append(order)
+        self.order2strategy[order.order_id] = strategy_execution_id
         
-        order.status = "CANCELLED" # Chequear si esto ya repercute en order2strategy
-
     def action_on_other_orders(self, status: str):
         """
         Ejecuta la acción correspondiente según el estado recibido de una orden,
@@ -227,74 +344,3 @@ class OrderManager:
             pass
         else:
             raise ValueError(f"Unknown order status: {status}, no action taken.")
-
-    def process_message(self, mensaje: str):
-        """
-        Procesa un mensaje recibido desde el WebSocket, actualiza el estado de las órdenes
-        y toma las acciones necesarias según el estado recibido.
-        Args:
-            mensaje (str): Mensaje JSON recibido desde el WebSocket.
-        """
-        data = dacite_from_dict(data_class=OrderMessage, data=json.loads(mensaje))
-        order_report = data.orderReport
-
-        new_order_status = PrimaryOrderStatus(
-            order_id=order_report.orderId,
-            client_order_id=order_report.clOrdId,
-            status=order_report.status,
-            text=order_report.text
-        )
-
-        # Me hago de las ordenes relacionadas
-        actual_strategy_execution_id = self.order2strategy[new_order_status.order_id]
-        actual_strategy_execution = self.id2execution[actual_strategy_execution_id]
-        execution_orders = actual_strategy_execution.orders
-
-        for order in execution_orders:
-            if order.order_id == new_order_status.order_id:
-                # Actualizo el estado de la orden
-                order.status = new_order_status.status
-                order.text = new_order_status.text
-                # TODO: Algo más puede cambiar? quantity, price, etc??
-                break
-
-        if new_order_status.status == "CANCELLED":
-            # Veo si levantar la alerta
-            for order in execution_orders:
-                if self.order_executed(order) and order.order_id != new_order_status.order_id: 
-                    self.alert()
-                    break
-
-            # Que pasa si alguna orden cambia de new a filled acá en el medio?
-            # Qué pasa si quiero cancelar una orden que ya fue ejecutada?
-            # En el mejor de los casos, Primary devuelve un mensaje de eror y la identidaicación
-            # No queda de este lado. Eso eliminaría el for de arriba.
-            # Si primary no te avisa, quedan los dos fors.
-
-            # Acá estamos seguros que no hubo alerta -> Todas son new o pending_new 
-            # Hay que cancelar el resto.
-            for order in execution_orders:
-                self.cancel_order(order)
-        else:
-            self.action_on_other_orders(new_order_status.status)
-
-    def add_order(self, order: PrimaryOrder, strategy_execution_id: StrategyExecutionId):
-        """ 
-        Relaciona una orden con la ejecución de una estrategia.
-        Args:
-            order (PrimaryOrder): La orden a relacionar.
-            strategy_execution_id (StrategyExecutionId): El ID de la ejecución de la estrategia.
-        """ 
-        # TODO: No puede psara que desde websocket llege una orden con 
-        # un orderId que no está en order2strategy
-        self.save_to_db(order, strategy_execution_id)
-        self.order2strategy[order.order_id] = strategy_execution_id
-
-    def save_to_db(self, order: PrimaryOrder, strategy_execution_id: StrategyExecutionId):
-        """
-        Guarda la orden en la base de datos.
-        Args:
-            order (PrimaryOrder): La orden a guardar.
-            strategy_execution_id (StrategyExecutionId): El ID de la ejecución de la estrategia.
-        """
-        self.database.save_order(order, strategy_execution_id)
