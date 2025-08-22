@@ -9,12 +9,14 @@ from datetime import datetime
 from typing import AsyncGenerator, Generator, TypedDict
 
 import websockets
+from arbitrage_bot.primary.order_mannager import OrderManager
 from src.arbitrage_bot.arbitrage.portfolio import Portfolio
 from src.arbitrage_bot.arbitrage.prices import BymaPrice
 from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.primary.clients import WSMarketDataClient
 from src.arbitrage_bot.primary.symbols import *
+from src.arbitrage_bot.primary.clients import HTTPClient
 from dotenv import load_dotenv
 from websockets import ServerConnection
 from websockets.asyncio.server import serve
@@ -69,36 +71,10 @@ class OrderRow(TypedDict):
   price: float
   cost: float
 
-class OrderStorage():
+type PrimaryOrderId = str
 
-  current_run = orders_logs_filename
-  current_run_cols = ["ticker", "datetime", "bid", "ask"]
-  ticker: list[BymaTicker] = []
-  _datetime: list[datetime] = []
-  action: list[str] = []
-  quantity: list[float] = []
-  price: list[float] = []
-  cost: list[float] = []
 
-  def save_new_order(self, order: OrderRow):
-    self.ticker.append(order["ticker"])
-    self._datetime.append(datetime.now())
-    self.action.append(order["action"])
-    self.quantity.append(order["quantity"])
-    self.price.append(order["price"])
-    self.cost.append(order["cost"])
-    
-    df = pd.DataFrame({
-      "ticker":self.ticker,
-      "datetime": self._datetime,
-      "action": self.action,
-      "quantity": self.quantity,
-      "price": self.price,
-      "cost": self.cost
-    })
-    df.to_csv(self.current_run)
-
-class FakeBroker(BrokerInterface):
+class Broker(BrokerInterface):
   def __init__(self):
     self.orders_list: OrdersList = []
     # The use of queue.Queue is because the "run" method in a "Strategy" class
@@ -106,12 +82,13 @@ class FakeBroker(BrokerInterface):
     # "price_handler".
     self._order_queue: queue.Queue[OrdersList] = queue.Queue()
     self.stream = True
-    self.orders_storage = OrderStorage()
+    self.order_manager = OrderManager("veta") 
+    self.http_client = 
 
   def set_orders_storage(self,storage):
     self.orders_storage = storage
 
-  def buy(self, ticker: str, quantity: int, price:float, exectuionId: int):
+  def buy(self, ticker: str, quantity: int, price:float, execution_id: str):
     values: OrderRow = {
       "ticker": ticker,
       "action": "Buy",
@@ -123,14 +100,14 @@ class FakeBroker(BrokerInterface):
     self.orders_list.append(values)
     self._order_queue.put(self.orders_list.copy())
     try:
-      self.orders_storage.save_new_order(values)
+      primary_order_id = self.http_buy() # Trabar la ejecución hasta que se reciba el id de la orden.
       # Ok esto que arme mandalo ->>>
       # <---- Ok lo recibi y lo arme´, este es tu primary_order_id
-      self.add_to_order_manager(primary_order_id, execution_id)
+      self.order_manager.add_order(primary_order_id, execution_id)
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
 
-  def sell(self, ticker: str, quantity: int, price: float, exeecutionId: int):
+  def sell(self, ticker: str, quantity: int, price: float, execution_id: str):
     values: OrderRow = {
       "ticker":ticker,
       "action": "Sell",
@@ -142,12 +119,27 @@ class FakeBroker(BrokerInterface):
     self.orders_list.append(values)
     self._order_queue.put(self.orders_list.copy())
     try:
-      self.orders_storage.save_new_order(values)
+      primary_order_id = self.http_sell() # Trabar la ejecución hasta que se reciba el id de la orden.
       # Ok esto que arme mandalo ->>>
       # <---- Ok lo recibi y lo arme´, este es tu primary_order_id
-      self.add_to_order_manager(primary_order_id, execution_id)
+      self.order_manager.add_order(primary_order_id, execution_id)
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
+
+  def http_buy(self) -> PrimaryOrderId:
+    """
+    Sends a buy order to the broker's HTTP API.
+    Returns the primary order ID.
+    """
+    return '10'
+  
+  def http_sell(self) -> PrimaryOrderId:
+    """
+    Sends a sell order to the broker's HTTP API.
+    Returns the primary order ID.
+    """
+    return '20'
+
 
   async def order_stream(self) -> AsyncGenerator[OrdersList, None]:
     """
@@ -198,7 +190,7 @@ class StrategyResponse(TypedDict):
   ars: float
   usd: float
   
-async def price_handler(broker: FakeBroker):
+async def price_handler(broker: Broker):
   portfolio = Portfolio()
   sm = SymbolsMannager("veta")
 
@@ -271,7 +263,7 @@ async def new_connection(ws: ServerConnection):
         if ws in connections:
             connections.remove(ws) 
 
-async def broadcast_price(broker: FakeBroker):
+async def broadcast_price(broker: Broker):
   async for strategy_response in price_handler(broker):
     if connections:
       try:
@@ -280,7 +272,7 @@ async def broadcast_price(broker: FakeBroker):
       except Exception as e:
           logging.error(f"Error during broadcast: {e}", exc_info=sys.exc_info())  
 
-async def broadcast_orders_list(broker: FakeBroker):
+async def broadcast_orders_list(broker: Broker):
   async for orders in broker.order_stream():
     if connections:
       res: dict[str, str | OrdersList] = {"type": "orders_list","data": orders}
@@ -297,7 +289,7 @@ async def ws_server():
 
 
 async def run_ws_server():
-  broker = FakeBroker()
+  broker = Broker()
   server_future = ws_server()
   asyncio.create_task(broadcast_price(broker))
   asyncio.create_task(broadcast_orders_list(broker))
