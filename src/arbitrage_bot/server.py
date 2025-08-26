@@ -24,6 +24,9 @@ from src.arbitrage_bot.primary.order_mannager import PrimaryOrder
 
 load_dotenv()
 
+BROKER = "remarkets"
+ACCOUNT = "CUENTA_REMARKETS"
+
 LOGS_ROOT = os.environ.get('LOGS_ROOT')
 LOGS_ERRORS = os.environ.get('LOGS_ERRORS')
 LOGS_PRICES = os.environ.get('LOGS_PRICES')
