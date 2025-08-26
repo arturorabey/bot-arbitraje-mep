@@ -24,7 +24,7 @@ from src.arbitrage_bot.primary.order_mannager import PrimaryOrder
 
 load_dotenv()
 
-BROKER = "remarkets"
+PROVIDER = "remarkets"
 ACCOUNT = "CUENTA_REMARKETS"
 
 LOGS_ROOT = os.environ.get('LOGS_ROOT')
@@ -233,7 +233,7 @@ async def price_handler(broker: Broker):
   portfolio.depositARS(100_000_000)
   portfolio.depositUSD(1_000_000)
   
-  client = WSMarketDataClient("veta")
+  client = WSMarketDataClient(PROVIDER)
   price_storage = PriceStorage()
   async for price in client.run(subscribe_symbols_list):
     if price is None:
@@ -309,7 +309,7 @@ async def ws_server():
 
 
 async def run_ws_server():
-  broker = Broker()
+  broker = Broker(provider=PROVIDER, account=ACCOUNT)
   server_future = ws_server()
   asyncio.create_task(broadcast_price(broker))
   asyncio.create_task(broadcast_orders_list(broker))
