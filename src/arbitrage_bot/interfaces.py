@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from arbitrage_bot.primary.order_mannager import OrderManager
+
 from . import BymaTicker, MepKey, PrimarySymbol
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Directorio del script actual
@@ -75,6 +77,7 @@ class MepKeyDictionary:
   
 class BrokerInterface():
   byma_traslator: BymaTickerTranslator
+  order_manager: OrderManager
   @abstractmethod
   def __init__(self):
     pass
