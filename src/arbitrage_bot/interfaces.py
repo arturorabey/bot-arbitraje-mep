@@ -79,10 +79,10 @@ class BrokerInterface():
   def __init__(self):
     pass
   @abstractmethod
-  def buy(self, ticker: BymaTicker, quantity: int, price: float):
+  def buy(self, ticker: BymaTicker, quantity: int, price: float, execution_id):
     pass
   @abstractmethod
-  def sell(self, ticker: BymaTicker, quantity: int, price: float):
+  def sell(self, ticker: BymaTicker, quantity: int, price: float, execution_id):
     pass
 
 
