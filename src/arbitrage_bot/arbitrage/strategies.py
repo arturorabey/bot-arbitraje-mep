@@ -1,7 +1,9 @@
+from datetime import date, datetime
 import logging
 import math
 from dataclasses import dataclass
 
+from src.arbitrage_bot.primary.order_mannager import StrategyExecution
 from src.arbitrage_bot import MepKey, get_ars_ticker, get_usd_ticker
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.arbitrage.portfolio import OrderBook, Portfolio
@@ -148,18 +150,18 @@ class MepStrategy:
     if portfolio.usd < operation.cost:
       raise ValueError(f"Can't sell {operation.unit_volume} {operation.mep_key} assets in USD, because there are not enough USD")
   
-  def __sell_usd(self, portfolio: Portfolio, operation: SellOperation):
+  def __sell_usd(self, portfolio: Portfolio, operation: SellOperation, execution_id):
     # TODO: Lo que hay que chequear es el orden de ejecución.
     op = operation  
     # Buy A assets in USD
     logging.info(f"Buying {op.unit_volume} {op.mep_key} assets in USD")
-    self.broker.buy(get_usd_ticker(op.mep_key), op.unit_volume, op.PRICE_USD.ask)
+    self.broker.buy(get_usd_ticker(op.mep_key), op.unit_volume, op.PRICE_USD.ask, execution_id)
     portfolio.addAssets(op.mep_key, op.unit_volume)
     portfolio.removeUSD(op.cost)
 
     # Sell A assets in ARS
     logging.info(f"Selling {op.unit_volume} {op.mep_key} assets in ARS")
-    self.broker.sell(get_ars_ticker(op.mep_key), op.unit_volume, op.PRICE_ARS.bid)
+    self.broker.sell(get_ars_ticker(op.mep_key), op.unit_volume, op.PRICE_ARS.bid, execution_id)
     portfolio.depositARS(op.returns)
     portfolio.removeAssets(op.mep_key, op.unit_volume)
   
@@ -168,16 +170,16 @@ class MepStrategy:
       raise ValueError(f"Can't buy {operation.unit_volume} {operation.mep_key} assets in USD, because there are not enough ARS")
   
   # TODO: NO lanza el PositionIncoherence
-  def __buy_usd(self, portfolio: Portfolio, operation: BuyOperation):
+  def __buy_usd(self, portfolio: Portfolio, operation: BuyOperation, execution_id):
     # Buy B assets in ARS
     logging.info(f"Buying {operation.unit_volume} {operation.mep_key} assets in ARS")
-    self.broker.buy(get_ars_ticker(operation.mep_key), operation.unit_volume, operation.PRICE_ARS.ask)
+    self.broker.buy(get_ars_ticker(operation.mep_key), operation.unit_volume, operation.PRICE_ARS.ask, execution_id)
     portfolio.addAssets(operation.mep_key, operation.unit_volume)
     portfolio.removeARS(operation.cost)
 
     # Sell B assets in USD
     logging.info(f"Selling {operation.unit_volume} {operation.mep_key} assets in USD")
-    self.broker.sell(get_usd_ticker(operation.mep_key), operation.unit_volume, operation.PRICE_USD.bid)
+    self.broker.sell(get_usd_ticker(operation.mep_key), operation.unit_volume, operation.PRICE_USD.bid, execution_id)
     portfolio.depositUSD(operation.returns)
     
     # Remove the same quantity of B assets and parking
@@ -217,10 +219,12 @@ class MepStrategy:
     # 
     # ¿Why? Just to have double-check and avoid operation errors
 
+    execution_id = str(datetime.now())
+    # strategy_execution = StrategyExecution(strategy_id, 
     self.__validate_sell_usd_conditions(portfolio, arbitrage_params.sell_operation)
     self.__validate_buy_usd_conditions(portfolio, arbitrage_params.buy_operation)
-    self.__sell_usd(portfolio, arbitrage_params.sell_operation)
-    self.__buy_usd(portfolio, arbitrage_params.buy_operation)
+    self.__sell_usd(portfolio, arbitrage_params.sell_operation, execution_id)
+    self.__buy_usd(portfolio, arbitrage_params.buy_operation, execution_id)
     return
   
   def __validate_can_run(self, to_sell: str, to_buy: str):
