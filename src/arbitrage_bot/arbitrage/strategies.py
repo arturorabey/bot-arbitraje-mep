@@ -205,7 +205,7 @@ class MepStrategy:
 
     return True
 
-  def arbitrage(self, portfolio: Portfolio, arbitrage_params: ArbitrageParams):
+  def arbitrage(self, portfolio: Portfolio, arbitrage_params: ArbitrageParams, execution_id):
 
     if not self.can_arbitrate(portfolio, arbitrage_params):
       return
@@ -219,7 +219,7 @@ class MepStrategy:
     # 
     # ¿Why? Just to have double-check and avoid operation errors
 
-    execution_id = str(datetime.now())
+    
     # strategy_execution = StrategyExecution(strategy_id, 
     self.__validate_sell_usd_conditions(portfolio, arbitrage_params.sell_operation)
     self.__validate_buy_usd_conditions(portfolio, arbitrage_params.buy_operation)
@@ -232,13 +232,17 @@ class MepStrategy:
       raise ValueError("One or both of the given tickers are not in the MEP dictionary.")
 
   def run(self, portfolio: Portfolio, to_sell: MepKey, to_buy: MepKey):
+    execution_id = str(datetime.now())
+    strategy_execution = StrategyExecution(execution_id, [])
+    self.broker.order_manager.add_execution(strategy_execution) 
+
     self.__validate_can_run(to_sell, to_buy)
     
     arbitrage_params = ArbitrageParams(to_sell, to_buy, portfolio.order_book, self.money_volume, self.tariff)
 
     
     logging.info(f"Arbitrage {to_buy}/{to_sell}")
-    self.arbitrage(portfolio, arbitrage_params)
+    self.arbitrage(portfolio, arbitrage_params, execution_id)
 
 
 class MepListStrategy(MepStrategy):
@@ -290,10 +294,14 @@ class MepListStrategy(MepStrategy):
   def run(self, portfolio: Portfolio, tickers: list[str]): # type: ignore
     self.validate_can_run(portfolio, tickers)
 
+    execution_id = str(datetime.now())
+    strategy_execution = StrategyExecution(execution_id, [])
+    self.broker.order_manager.add_execution(strategy_execution) 
+
     to_sell, to_buy = self.get_candidates(portfolio, tickers) 
     params = ArbitrageParams(to_sell, to_buy, portfolio.order_book, self.money_volume, self.tariff)
     if self.can_arbitrate(portfolio, params):
       logging.info(f"Buy {to_buy}/{to_sell}")
-      self.arbitrage(portfolio, params)
+      self.arbitrage(portfolio, params, execution_id)
     
     return self.last_mep_list
