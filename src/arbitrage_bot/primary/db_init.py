@@ -8,8 +8,9 @@ def create_tables(conn):
     # Tabla Orders
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS Orders (
-    order_id    INTEGER PRIMARY KEY,
-    execution_id INTEGER NOT NULL,
+    client_order_id TEXT PRIMARY KEY
+    order_id    INTEGER NOT NULL,
+    execution_id TEXT NOT NULL,
     ticker      TEXT NOT NULL,
     datetime    TEXT NOT NULL,
     action      TEXT NOT NULL,
@@ -25,10 +26,11 @@ def create_tables(conn):
     # Tabla Orders_State
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS Orders_State (
-    order_id    INTEGER PRIMARY KEY,
+    client_order_id TEXT PRIMARY KEY,
+    order_id    INTEGER ,
     status      TEXT NOT NULL,
     text        TEXT,
-    FOREIGN KEY (order_id) REFERENCES Orders(order_id)
+    FOREIGN KEY (client_order_id) REFERENCES Orders(client_order_id)
         ON DELETE CASCADE
         ON UPDATE CASCADE
     );
@@ -37,7 +39,7 @@ def create_tables(conn):
     # Tabla Execution
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS Execution (
-    execution_id INTEGER PRIMARY KEY,
+    execution_id TEXT PRIMARY KEY,
     datetime     TEXT NOT NULL
     );
     """)

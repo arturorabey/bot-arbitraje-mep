@@ -26,6 +26,7 @@ load_dotenv()
 
 PROVIDER = "remarkets"
 ACCOUNT = "CUENTA_REMARKETS"
+PROPRIETARY = None
 
 LOGS_ROOT = os.environ.get('LOGS_ROOT')
 LOGS_ERRORS = os.environ.get('LOGS_ERRORS')
@@ -78,7 +79,7 @@ class OrderRow(TypedDict):
 type PrimaryOrderId = str
 
 class Broker(BrokerInterface):
-  def __init__(self, provider :str,account):
+  def __init__(self, provider :str,account=ACCOUNT, proprietary=PROPRIETARY):
     self.orders_list: OrdersList = []
     # The use of queue.Queue is because the "run" method in a "Strategy" class
     # is executed in a separate thread, via "loop.run_executor" in
@@ -87,8 +88,7 @@ class Broker(BrokerInterface):
     self.stream = True
     self.order_manager = OrderManager(provider) 
     self.http_client = HTTPClient(provider)
-    self.account = account # TODO : ver esto.
-    self.proprietary = # TODO: Cual es?
+    self.account = account  
 
   def set_orders_storage(self,storage):
     self.orders_storage = storage
@@ -123,8 +123,8 @@ class Broker(BrokerInterface):
                                         cost=values['cost'],
                                         ticker=values['ticker'],
                                         text='Order created from Broker',
-                                        datetime=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))# TODO: order id no está en ningún lado
-      self.order_manager.add_order(order, execution_id) # TODO: chequear que ande bien.
+                                        datetime=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+      self.order_manager.add_order(order, execution_id) 
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
 
@@ -157,8 +157,8 @@ class Broker(BrokerInterface):
                                         ticker=values['ticker'],
                                         text='Order created from Broker',
                                         datetime=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                                        )# TODO: order id no está en ningún lado
-      self.order_manager.add_order(order, execution_id) # TODO: chequear que ande bien.
+                                        )
+      self.order_manager.add_order(order, execution_id) 
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
   

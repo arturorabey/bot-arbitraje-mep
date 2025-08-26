@@ -60,7 +60,7 @@ class HTTPClient(APIClient):
 
         return self.get("/rest/order/newSingleOrder", params=params)
 
-  def cancel_order(self, cl_ord_id: str, proprietary:str) -> dict[str,str]:
+  def cancel_order(self, cl_ord_id: str, proprietary) -> dict[str,str]:
         """
         Cancela una orden en Primary usando el clOrdId original.
         Devuelve el nuevo clOrdId generado para la cancelación.

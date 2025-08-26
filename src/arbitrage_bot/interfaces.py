@@ -82,10 +82,17 @@ class BrokerInterface():
   def __init__(self):
     pass
   @abstractmethod
+<<<<<<< Updated upstream
   def buy(self, ticker: BymaTicker, quantity: int, price: float, execution_id):
     pass
   @abstractmethod
   def sell(self, ticker: BymaTicker, quantity: int, price: float, execution_id):
+=======
+  def buy(self, ticker: BymaTicker, quantity: int, price: float, execution_id: int):
+    pass
+  @abstractmethod
+  def sell(self, ticker: BymaTicker, quantity: int, price: float, execution_id: int):
+>>>>>>> Stashed changes
     pass
 
 

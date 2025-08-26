@@ -102,8 +102,8 @@ class DataBase:
         logging.info(f"Guardando ejecución {execution.id} en base de datos.")
         self.cursor.execute("""
             INSERT OR REPLACE INTO Execution (execution_id, datetime)
-            VALUES (?, datetime('now')) 
-        """, (int(execution.id),)) # TODO: CHECK DATETIME
+            VALUES (?, ?) 
+        """, (execution.id,execution.id)) 
         self.conn.commit()
 
     def save_order(self, order: PrimaryOrder, strategy_execution_id: int):
@@ -151,6 +151,7 @@ class OrderManager:
         self.ws_client = WSOrdersClient(broker) 
         self.http_client = HTTPClient(broker) 
         self.database = DataBase(in_memory=db_in_memory)  
+        self.proprietary = 'proprietary'
         logging.info("OrderManager inicializado.")
 
     async def old_connect_ws(self, ws_url: str):
@@ -202,7 +203,7 @@ class OrderManager:
     async def cancel_order(self, order: PrimaryOrder, actual_execution_id):
         logging.info(f"Intentando cancelar orden {order.client_order_id} de exec {actual_execution_id}.")
         try:
-            res = self.http_client.cancel_order(order) # TODO: ACÁ SE ROMPE. Hay que pasar propietary.
+            res = self.http_client.cancel_order(order.client_order_id, self.proprietary)
         except Exception as e:
             logging.error(f"Error HTTP al cancelar orden {order.order_id}: {e}", exc_info=True)
             return
