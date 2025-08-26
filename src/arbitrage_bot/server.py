@@ -20,6 +20,7 @@ from src.arbitrage_bot.primary.clients import HTTPClient
 from dotenv import load_dotenv
 from websockets import ServerConnection
 from websockets.asyncio.server import serve
+from src.arbitrage_bot.primary.order_mannager import PrimaryOrder
 
 load_dotenv()
 
@@ -73,22 +74,23 @@ class OrderRow(TypedDict):
 
 type PrimaryOrderId = str
 
-
 class Broker(BrokerInterface):
-  def __init__(self):
+  def __init__(self, provider :str,account):
     self.orders_list: OrdersList = []
     # The use of queue.Queue is because the "run" method in a "Strategy" class
     # is executed in a separate thread, via "loop.run_executor" in
     # "price_handler".
     self._order_queue: queue.Queue[OrdersList] = queue.Queue()
     self.stream = True
-    self.order_manager = OrderManager("veta") 
-    self.http_client = 
+    self.order_manager = OrderManager(provider) 
+    self.http_client = HTTPClient(provider)
+    self.account = account # TODO : ver esto.
+    self.proprietary = # TODO: Cual es?
 
   def set_orders_storage(self,storage):
     self.orders_storage = storage
 
-  def buy(self, ticker: str, quantity: int, price:float, execution_id: str):
+  def buy(self, ticker: str, quantity: int, price:float, execution_id: int, market_id): # type: ignore # TODO: Ver market id
     values: OrderRow = {
       "ticker": ticker,
       "action": "Buy",
@@ -100,14 +102,30 @@ class Broker(BrokerInterface):
     self.orders_list.append(values)
     self._order_queue.put(self.orders_list.copy())
     try:
-      primary_order_id = self.http_buy() # Trabar la ejecución hasta que se reciba el id de la orden.
+      response= self.http_client.buy(
+        market_id=market_id,
+        ticker=ticker,
+        price=price,
+        quantity=quantity,
+        account=self.account
+      ) # Trabar la ejecución hasta que se reciba el id de la orden.
       # Ok esto que arme mandalo ->>>
       # <---- Ok lo recibi y lo arme´, este es tu primary_order_id
-      self.order_manager.add_order(primary_order_id, execution_id)
+      order:PrimaryOrder = PrimaryOrder('0',
+                                        client_order_id=response['order']['clientId'],
+                                        status=response['status'],
+                                        action=values["action"],
+                                        quantity=values['quantity'],
+                                        price=values['price'],
+                                        cost=values['cost'],
+                                        ticker=values['ticker'],
+                                        text='Order created from Broker'
+                                        )# TODO: order id no está en ningún lado
+      self.order_manager.add_order(order, execution_id) # TODO: chequear que ande bien.
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
 
-  def sell(self, ticker: str, quantity: int, price: float, execution_id: str):
+  def sell(self, ticker: str, quantity: int, price: float, execution_id: int,market_id:str): # type: ignore
     values: OrderRow = {
       "ticker":ticker,
       "action": "Sell",
@@ -119,28 +137,27 @@ class Broker(BrokerInterface):
     self.orders_list.append(values)
     self._order_queue.put(self.orders_list.copy())
     try:
-      primary_order_id = self.http_sell() # Trabar la ejecución hasta que se reciba el id de la orden.
-      # Ok esto que arme mandalo ->>>
-      # <---- Ok lo recibi y lo arme´, este es tu primary_order_id
-      self.order_manager.add_order(primary_order_id, execution_id)
+      response = self.http_client.sell(
+      market_id=market_id,
+      ticker=ticker,
+      price=price,
+      quantity=quantity,
+      account=self.account
+  )
+      order:PrimaryOrder = PrimaryOrder('0',
+                                        client_order_id=response['order']['clientId'],
+                                        status=response['status'],
+                                        action=values["action"],
+                                        quantity=values['quantity'],
+                                        price=values['price'],
+                                        cost=values['cost'],
+                                        ticker=values['ticker'],
+                                        text='Order created from Broker'
+                                        )# TODO: order id no está en ningún lado
+      self.order_manager.add_order(order, execution_id) # TODO: chequear que ande bien.
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
-
-  def http_buy(self) -> PrimaryOrderId:
-    """
-    Sends a buy order to the broker's HTTP API.
-    Returns the primary order ID.
-    """
-    return '10'
   
-  def http_sell(self) -> PrimaryOrderId:
-    """
-    Sends a sell order to the broker's HTTP API.
-    Returns the primary order ID.
-    """
-    return '20'
-
-
   async def order_stream(self) -> AsyncGenerator[OrdersList, None]:
     """
     An async generator that yields the updated orders list after each buy or sell action.
