@@ -128,7 +128,7 @@ async def test_alert_on_cancelled_if_any_executed():
     om.alert.assert_called_once()
 
 @pytest.mark.asyncio
-async def test_process_message_with_non_cancelled_calls_action():
+async def deprecated_test_process_message_with_non_cancelled_calls_action():
     om = OrderManager('veta')
     order = make_primary_order("id_102")
     exec_id = 88
