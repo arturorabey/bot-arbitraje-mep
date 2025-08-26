@@ -6,11 +6,55 @@ from dataclasses import dataclass
 from dacite import from_dict as dacite_from_dict
 import sqlite3
 
-from src.arbitrage_bot.primary.db_init import create_tables
+from datetime import datetime
 
+from src.arbitrage_bot.primary.db_init import create_tables
+from dotenv import load_dotenv
 from src.arbitrage_bot.primary.clients import HTTPClient, WSOrdersClient
 from .execution_reports import OrderMessage, OrderReport
 import json 
+import logging
+load_dotenv()
+
+LOGS_ROOT = os.environ.get('LOGS_ROOT')
+LOGS_ERRORS = os.environ.get('LOGS_ERRORS')
+LOGS_PRICES = os.environ.get('LOGS_PRICES')
+LOGS_ORDERS = os.environ.get('LOGS_ORDERS')
+LOGS_GENERAL = os.environ.get('LOGS_GENERAL')
+
+PATHS = [LOGS_ROOT, LOGS_ERRORS, LOGS_PRICES, LOGS_ORDERS, LOGS_GENERAL]
+PATH_NAMES = ['LOGS_ROOT', 'LOGS_ERRORS', 'LOGS_PRICES', 'LOGS_ORDERS', 'LOGS_GENERAL']
+
+for path, name in zip(PATHS, PATH_NAMES):
+  if path is None:
+    raise ValueError(f"Environment variable {name} is not set.")
+  if not os.path.exists(path):
+    os.makedirs(path, exist_ok=True)
+
+
+logs_filename = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.log" # general logs will be writen here.
+
+errors_logs_filename = os.path.join(LOGS_ERRORS,logs_filename) # type: ignore
+prices_logs_filename = os.path.join(LOGS_PRICES,logs_filename) # type: ignore
+orders_logs_filename = os.path.join(LOGS_ORDERS,logs_filename) # type: ignore
+general_logs_filename = os.path.join(LOGS_GENERAL,logs_filename) # type: ignore
+
+logging.basicConfig(
+    level=logging.INFO,  
+    format='%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s',
+    handlers=[
+        logging.FileHandler(general_logs_filename), # writes on the file
+        logging.StreamHandler(sys.stdout)         # prints on the console.
+    ]
+)
+
+error_handler = logging.FileHandler(errors_logs_filename)
+error_handler.setLevel(logging.ERROR) 
+error_handler.setFormatter(logging.Formatter(
+    '%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s'
+))
+
+logging.getLogger().addHandler(error_handler) # adds the error handler to the logger
 
 
 @dataclass
@@ -225,10 +269,7 @@ class OrderManager:
         """
         # Solo alertamos si la orden ya estaba en estado distinto a "PENDING_NEW" o "NEW"
         print(f'cancelando {order}')
-        if order.status not in ["PENDING_NEW", "NEW"]:
-            res = json.loads(error_http_response)
-        else:
-            res = json.loads(ok_http_response)
+        res = json.loads(self.http_client.cancel_order(order))
         # Actualizamos la orden en memoria
         strategy_execution_id = self.order2strategy[order.order_id]
         if res["status"] == "OK":
