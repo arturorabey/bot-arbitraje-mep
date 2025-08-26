@@ -122,8 +122,8 @@ class Broker(BrokerInterface):
                                         price=values['price'],
                                         cost=values['cost'],
                                         ticker=values['ticker'],
-                                        text='Order created from Broker'
-                                        )# TODO: order id no está en ningún lado
+                                        text='Order created from Broker',
+                                        datetime=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))# TODO: order id no está en ningún lado
       self.order_manager.add_order(order, execution_id) # TODO: chequear que ande bien.
     except Exception as e:
       logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
@@ -155,7 +155,8 @@ class Broker(BrokerInterface):
                                         price=values['price'],
                                         cost=values['cost'],
                                         ticker=values['ticker'],
-                                        text='Order created from Broker'
+                                        text='Order created from Broker',
+                                        datetime=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                                         )# TODO: order id no está en ningún lado
       self.order_manager.add_order(order, execution_id) # TODO: chequear que ande bien.
     except Exception as e:
