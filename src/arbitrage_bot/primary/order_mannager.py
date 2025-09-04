@@ -76,10 +76,10 @@ class StrategyExecution:
     orders: list[PrimaryOrder]
 
 # Maps the strategy execution id with it's instance. 
-type StrategyExecutionDict = dict[int, StrategyExecution]
+type StrategyExecutionDict = dict[str, StrategyExecution]
 
 # Maps the order with it's correspondance strategy execution
-type OrdersDictionary = dict[str, int]
+type OrdersDictionary = dict[str, str]
 
 
 class DataBase:
@@ -106,17 +106,17 @@ class DataBase:
         """, (execution.id,execution.id)) 
         self.conn.commit()
 
-    def save_order(self, order: PrimaryOrder, strategy_execution_id: int):
+    def save_order(self, order: PrimaryOrder, strategy_execution_id: str):
         logging.info(f"Guardando orden {order.client_order_id} (exec {strategy_execution_id}) en base de datos con estado {order.status}.")
         # Insertar la orden
         self.cursor.execute("""
             INSERT OR REPLACE INTO Orders 
-            (order_id, execution_id, ticker, datetime, action, quantity, price, cost)
+            (client_order_id, order_id, execution_id, ticker, datetime, action, quantity, price, cost)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             str(order.client_order_id),
-            int(order.order_id),
-            int(strategy_execution_id),
+            str(order.order_id),
+            str(strategy_execution_id),
             str(order.ticker),
             str(order.datetime),
             str(order.action),
@@ -188,7 +188,7 @@ class OrderManager:
             finally:
                 self._message_queue.task_done()
 
-    def register_order_as_orphan(self, order: PrimaryOrder, strategy_execution_id):
+    def register_order_as_orphan(self, order: PrimaryOrder, strategy_execution_id : str) -> None:
         old_status = order.status
         logging.warning(f"Registrando orden huérfana {order.client_order_id}, status anterior: {old_status}")
         if old_status == "FILLED":
@@ -197,10 +197,10 @@ class OrderManager:
             order.status = f"ERROR - {old_status}"
         self.database.save_order(order, strategy_execution_id)
 
-    def alert(self, executionId: int | None = None):
-        logging.warning(f"⚠️ ALERTA en ejecución {executionId if executionId else 'desconocida'}")
+    def alert(self, executionId: str | None = None):
+        logging.warning(f"⚠️ Alert in execution {executionId if executionId else 'UNKNOWN'}")
 
-    async def cancel_order(self, order: PrimaryOrder, actual_execution_id):
+    async def cancel_order(self, order: PrimaryOrder, actual_execution_id : str):
         logging.info(f"Intentando cancelar orden {order.client_order_id} de exec {actual_execution_id}.")
         try:
             res = self.http_client.cancel_order(order.client_order_id, self.proprietary)
@@ -208,7 +208,7 @@ class OrderManager:
             logging.error(f"Error HTTP al cancelar orden {order.order_id}: {e}", exc_info=True)
             return
 
-        strategy_execution_id = self.order2strategy[order.client_order_id]
+        strategy_execution_id : str = self.order2strategy[order.client_order_id]
         if res["status"] == "OK":
             order.status = "CANCELLED"
             order.text = "Cancelled via OrderManager"
@@ -224,7 +224,7 @@ class OrderManager:
         await asyncio.gather(*(self.cancel_order(order, actual_strategy_execution_id) 
                                for order in orders_to_cancel if order != caller))
 
-    async def process_message(self, mensaje: str):
+    async def process_message(self, mensaje: str) -> None:
         data = dacite_from_dict(data_class=OrderMessage, data=json.loads(mensaje))
         order_report = data.orderReport
         logging.debug(f"Procesando OrderReport {order_report.clOrdId}, estado {order_report.status}.")
@@ -250,7 +250,7 @@ class OrderManager:
             self.action_on_other_orders(actual_order.status)
 
     def update_order_from_report(self, order: PrimaryOrder, report: OrderReport,
-                                 strategy_execution_id: int) -> None:
+                                 strategy_execution_id: str) -> None:
         logging.info(f"Actualizando orden {order.client_order_id} con estado {report.status}.")
         order.order_id = str(report.orderId)
         order.client_order_id = report.clOrdId
@@ -263,19 +263,19 @@ class OrderManager:
         order.text = report.text
         self.database.save_order(order, strategy_execution_id)
 
-    def add_execution(self, execution : StrategyExecution):
+    def add_execution(self, execution : StrategyExecution) -> None:
         logging.info(f"Agregando ejecución {execution.id}.")
         self.id2execution[execution.id] = execution
         self.database.save_execution(execution)
 
-    def add_order(self, order: PrimaryOrder, strategy_execution_id: int):
+    def add_order(self, order: PrimaryOrder, strategy_execution_id: str) -> None:
         logging.info(f"Agregando orden {order.client_order_id} a ejecución {strategy_execution_id}.")
         self.database.save_order(order, strategy_execution_id)
         strategy : StrategyExecution = self.id2execution[strategy_execution_id]
         strategy.orders.append(order)
         self.order2strategy[order.client_order_id] = strategy_execution_id
         
-    def action_on_other_orders(self, status: str):
+    def action_on_other_orders(self, status: str) -> None:
         logging.debug(f"Acción sobre otras órdenes con estado {status}.")
         if status == "PENDING_NEW":
             pass
