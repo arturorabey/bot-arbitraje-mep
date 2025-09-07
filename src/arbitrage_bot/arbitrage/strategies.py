@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 
 from src.arbitrage_bot.primary.order_mannager import StrategyExecution
-from src.arbitrage_bot import MepKey, get_ars_ticker, get_usd_ticker
+from arbitrage_bot.id_types import MepKey, get_ars_ticker, get_usd_ticker
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.arbitrage.portfolio import OrderBook, Portfolio
 from src.arbitrage_bot.arbitrage.prices import *
