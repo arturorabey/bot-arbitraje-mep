@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List
 import pandas as pd
 from src.arbitrage_bot.arbitrage.order_book import OrderBook
-from src.arbitrage_bot import MepKey
+from arbitrage_bot.id_types import MepKey
 from src.arbitrage_bot.arbitrage.prices import BymaPrice, MepPrice
 from src.arbitrage_bot.arbitrage.portfolio import Portfolio
 from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
