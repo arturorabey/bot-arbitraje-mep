@@ -5,13 +5,14 @@ import asyncio
 from dataclasses import dataclass
 from dacite import from_dict as dacite_from_dict
 import sqlite3
-
 from datetime import datetime
+from dotenv import load_dotenv
 
 from src.arbitrage_bot.primary.db_init import create_tables
-from dotenv import load_dotenv
 from src.arbitrage_bot.primary.clients import HTTPClient, WSOrdersClient
+
 from .execution_reports import OrderMessage, OrderReport
+
 import json 
 import logging
 import sys   # faltaba sys para el StreamHandler
@@ -154,6 +155,7 @@ class OrderManager:
         self.proprietary = 'proprietary'
         logging.info("OrderManager inicializado.")
 
+    # TODO: Defninir si esto debe seguir existinedo
     async def old_connect_ws(self, ws_url: str):
         try:
             async with websockets.connect(ws_url) as websocket:
