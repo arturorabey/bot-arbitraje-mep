@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from arbitrage_bot.primary.order_mannager import OrderManager
+from src.arbitrage_bot.primary.order_mannager import OrderManager
 
-from . import BymaTicker, MepKey, PrimarySymbol
+from src.arbitrage_bot.id_types import BymaTicker, MepKey, PrimarySymbol
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Directorio del script actual
 
@@ -75,6 +75,7 @@ class MepKeyDictionary:
   def isInside(self, ticker:str):
     return ticker in self.__dict
   
+
 class BrokerInterface():
   byma_traslator: BymaTickerTranslator
   order_manager: OrderManager
@@ -82,17 +83,10 @@ class BrokerInterface():
   def __init__(self):
     pass
   @abstractmethod
-<<<<<<< Updated upstream
-  def buy(self, ticker: BymaTicker, quantity: int, price: float, execution_id):
-    pass
-  @abstractmethod
-  def sell(self, ticker: BymaTicker, quantity: int, price: float, execution_id):
-=======
   def buy(self, ticker: BymaTicker, quantity: int, price: float, execution_id: int):
     pass
   @abstractmethod
   def sell(self, ticker: BymaTicker, quantity: int, price: float, execution_id: int):
->>>>>>> Stashed changes
     pass
 
 

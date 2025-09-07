@@ -10,7 +10,7 @@ from websockets import ClientConnection, Data, InvalidURI
 from websockets.asyncio.client import connect
 
 from src.arbitrage_bot.arbitrage.prices import BymaPrice
-from src.arbitrage_bot.interfaces import PrimarySymbol
+from src.arbitrage_bot.id_types import PrimarySymbol
 
 
 from . import APIClient
