@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import AsyncGenerator, Generator, TypedDict
 
 import websockets
-from arbitrage_bot.primary.order_mannager import OrderManager
+from src.arbitrage_bot.primary.order_mannager import OrderManager
 from src.arbitrage_bot.arbitrage.portfolio import Portfolio
 from src.arbitrage_bot.arbitrage.prices import BymaPrice
 from src.arbitrage_bot.arbitrage.strategies import MepListStrategy
@@ -24,8 +24,8 @@ from src.arbitrage_bot.primary.order_mannager import PrimaryOrder
 
 load_dotenv()
 
-PROVIDER = "remarkets"
-ACCOUNT = "CUENTA_REMARKETS"
+PROVIDER = "veta"
+ACCOUNT = "CUENTA_VETA"
 PROPRIETARY = None
 
 LOGS_ROOT = os.environ.get('LOGS_ROOT')
@@ -231,8 +231,8 @@ async def price_handler(broker: Broker):
     mep_dict=mep_dict
   )
 
-  portfolio.depositARS(100_000_000)
-  portfolio.depositUSD(1_000_000)
+  portfolio.depositARS(0)
+  portfolio.depositUSD(0)
   
   client = WSMarketDataClient(PROVIDER)
   price_storage = PriceStorage()
