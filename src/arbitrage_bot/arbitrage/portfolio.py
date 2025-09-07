@@ -1,5 +1,6 @@
 from src.arbitrage_bot.arbitrage.order_book import OrderBook
-from src.arbitrage_bot.interfaces import BymaTicker, MepKey
+from src.arbitrage_bot.interfaces import BymaTicker 
+from src.arbitrage_bot.translator import MepKey
 
 
 class PositionIncoherence(Exception):

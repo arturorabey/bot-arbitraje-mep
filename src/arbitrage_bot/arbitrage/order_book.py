@@ -1,6 +1,7 @@
 
 from src.arbitrage_bot.arbitrage.prices import Price
-from src.arbitrage_bot.interfaces import BymaTicker, MepKey
+from src.arbitrage_bot.interfaces import BymaTicker
+from src.arbitrage_bot.translator import MepKey
 
 type ListPrice = list[Price] 
 # type DictPrice = dict[BymaTicker, BymaPrice] | dict[MepKey, MepPrice] | dict[MepKey|BymaPrice, MepPrice|BymaPrice]

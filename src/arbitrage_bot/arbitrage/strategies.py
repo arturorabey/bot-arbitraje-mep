@@ -4,11 +4,11 @@ import math
 from dataclasses import dataclass
 
 from src.arbitrage_bot.primary.order_mannager import StrategyExecution
-from arbitrage_bot.id_types import MepKey, get_ars_ticker, get_usd_ticker
+from src.arbitrage_bot.id_types import MepKey, get_ars_ticker, get_usd_ticker
 from src.arbitrage_bot.interfaces import BrokerInterface
 from src.arbitrage_bot.arbitrage.portfolio import OrderBook, Portfolio
 from src.arbitrage_bot.arbitrage.prices import *
-from src.arbitrage_bot.interfaces import MepKeyDictionary
+from src.arbitrage_bot.translator import MepKeyDictionary
 
 
 # TODO: This file is 300 lines long. might be a good idea to split it.

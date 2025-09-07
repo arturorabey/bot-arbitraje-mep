@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 
-from src.arbitrage_bot.interfaces import (BymaTicker, MepKeyDictionary)
+from src.arbitrage_bot.translator import (BymaTicker, MepKeyDictionary)
 
 type PrimarySymbol = str
 
