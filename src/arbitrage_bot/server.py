@@ -89,11 +89,12 @@ class Broker(BrokerInterface):
     self.order_manager = OrderManager(provider) 
     self.http_client = HTTPClient(provider)
     self.account = account  
+    self.sym = SymbolsMannager(provider)
 
   def set_orders_storage(self,storage):
     self.orders_storage = storage
 
-  def buy(self, ticker: str, quantity: int, price:float, execution_id: int, market_id): # type: ignore # TODO: Ver market id
+  def buy(self, ticker: str, quantity: int, price:float, execution_id: int): # type: ignore # TODO: Ver market id
     values: OrderRow = {
       "ticker": ticker,
       "action": "Buy",
@@ -104,16 +105,20 @@ class Broker(BrokerInterface):
     logging.info("On Buy: %s", values)
     self.orders_list.append(values)
     self._order_queue.put(self.orders_list.copy())
+    response = None
+    primary_symbol = self.sym.getCI(ticker)
     try:
       response= self.http_client.buy(
-        market_id=market_id,
-        ticker=ticker,
+        market_id="ROFX",
+        #TODO: Replace "ticker" by "prymary_symbol"
+        ticker=primary_symbol,
         price=price,
         quantity=quantity,
         account=self.account
       ) # Trabar la ejecución hasta que se reciba el id de la orden.
       # Ok esto que arme mandalo ->>>
       # <---- Ok lo recibi y lo arme´, este es tu primary_order_id
+      print(response)
       order:PrimaryOrder = PrimaryOrder('0',
                                         client_order_id=response['order']['clientId'],
                                         status=response['status'],
@@ -126,9 +131,9 @@ class Broker(BrokerInterface):
                                         datetime=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
       self.order_manager.add_order(order, execution_id) 
     except Exception as e:
-      logging.error(f"Error saving new order\n{e}", exc_info=sys.exc_info())
+      logging.error(f"Error saving new order\nResponse: {response}\n{e}", exc_info=sys.exc_info())
 
-  def sell(self, ticker: str, quantity: int, price: float, execution_id: int,market_id:str): # type: ignore
+  def sell(self, ticker: str, quantity: int, price: float, execution_id: int): # type: ignore
     values: OrderRow = {
       "ticker":ticker,
       "action": "Sell",
@@ -139,10 +144,12 @@ class Broker(BrokerInterface):
     logging.info("On Sell: %s", values)
     self.orders_list.append(values)
     self._order_queue.put(self.orders_list.copy())
+    primary_symbol = self.sym.getCI(ticker)
     try:
       response = self.http_client.sell(
-      market_id=market_id,
-      ticker=ticker,
+      market_id="ROFX",
+      #TODO: Replace "ticker" by "prymary_symbol"
+      ticker=primary_symbol,
       price=price,
       quantity=quantity,
       account=self.account
@@ -175,7 +182,7 @@ class Broker(BrokerInterface):
         orders =  await loop.run_in_executor(None, self._order_queue.get_nowait) 
         yield orders
       except queue.Empty:
-        logging.error("Order queue is empty, unable to retrieve orders.")
+        # logging.error("Order queue is empty, unable to retrieve orders.")
         yield [] # Returns an empty order list
 
   def stop(self):
@@ -226,13 +233,13 @@ async def price_handler(broker: Broker):
   mep_list_strategy = MepListStrategy(
     broker=broker,
     tariff=0,
-    minimum_earnings=0,
-    money_volume=1000,
+    minimum_earnings=0.00025,
+    money_volume=100,
     mep_dict=mep_dict
   )
 
-  portfolio.depositARS(0)
-  portfolio.depositUSD(0)
+  portfolio.depositARS(170_000)
+  portfolio.depositUSD(110)
   
   client = WSMarketDataClient(PROVIDER)
   price_storage = PriceStorage()
