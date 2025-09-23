@@ -8,7 +8,7 @@ def create_tables(conn):
     # Tabla Orders
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS Orders (
-    client_order_id TEXT PRIMARY KEY
+    client_order_id TEXT PRIMARY KEY,
     order_id    INTEGER NOT NULL,
     execution_id TEXT NOT NULL,
     ticker      TEXT NOT NULL,
