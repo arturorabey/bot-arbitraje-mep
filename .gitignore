@@ -2,6 +2,7 @@
 credenciales*
 env
 .env
+*.db
 data
 datos
 errors
