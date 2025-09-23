@@ -89,28 +89,40 @@ class DataBase:
     Aquí se implementarán las operaciones CRUD necesarias.
     """
     def __init__(self, db_path="arbitrage.db", in_memory=False):
-        if in_memory:
-            logging.info("Inicializando base de datos en memoria.")
-            self.conn = sqlite3.connect(":memory:")
-        else:
-            logging.info(f"Conectando a base de datos en {db_path}.")
-            self.conn = sqlite3.connect(db_path)   
-        create_tables(self.conn)
-        self.cursor = self.conn.cursor()
+        self.in_memory = in_memory
+        self.db_path = db_path
         logging.debug("Base de datos inicializada correctamente.")
+
+    def connect_to_db(self):
+        conn = None
+        if self.in_memory:
+            logging.info("Inicializando base de datos en memoria.")
+            conn = sqlite3.connect(":memory:")
+        else:
+            logging.info(f"Conectando a base de datos en {self.db_path}.")
+            conn = sqlite3.connect(self.db_path)   
+
+        create_tables(conn)
+        logging.debug("Base de datos inicializada correctamente.")
+        return conn
     
     def save_execution(self, execution : StrategyExecution):
         logging.info(f"Guardando ejecución {execution.id} en base de datos.")
-        self.cursor.execute("""
+        conn = self.connect_to_db()
+        cursor = conn.cursor()
+        cursor.execute("""
             INSERT OR REPLACE INTO Execution (execution_id, datetime)
             VALUES (?, ?) 
         """, (execution.id,execution.id)) 
-        self.conn.commit()
+        conn.commit()
+        logging.info("Commit a base de datos completado")
 
     def save_order(self, order: PrimaryOrder, strategy_execution_id: str):
         logging.info(f"Guardando orden {order.client_order_id} (exec {strategy_execution_id}) en base de datos con estado {order.status}.")
         # Insertar la orden
-        self.cursor.execute("""
+        conn = self.connect_to_db()
+        cursor = conn.cursor()
+        cursor.execute("""
             INSERT OR REPLACE INTO Orders 
             (client_order_id, order_id, execution_id, ticker, datetime, action, quantity, price, cost)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -125,10 +137,11 @@ class DataBase:
             float(order.price),
             float(order.cost)
         ))
-
+        # TODO: FALTA EL CLIENT_ORDER_ID
         # Insertar el estado de la orden
-        self.cursor.execute("""
-            INSERT OR REPLACE INTO Orders_State (order_id, status, text)
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT OR REPLACE INTO Orders_State (client_order_id, order_id, status, text)
             VALUES (?, ?, ?, ?)
         """, (
             order.client_order_id,
@@ -137,7 +150,7 @@ class DataBase:
             order.text
         ))
         
-        self.conn.commit()
+        conn.commit()
 
 # TODO: Cambiar todos los order_id por client_id
 class OrderManager:
