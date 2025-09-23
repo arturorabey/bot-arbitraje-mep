@@ -148,6 +148,7 @@ class MepStrategy:
 
   def __validate_sell_usd_conditions(self, portfolio: Portfolio, operation: SellOperation):
     if portfolio.usd < operation.cost:
+      logging.info(f"No hay USD para ejecutar operación \nportflio: {portfolio.usd} - costo: {operation.cost}")
       raise ValueError(f"Can't sell {operation.unit_volume} {operation.mep_key} assets in USD, because there are not enough USD")
   
   def __sell_usd(self, portfolio: Portfolio, operation: SellOperation, execution_id):
@@ -167,6 +168,7 @@ class MepStrategy:
   
   def __validate_buy_usd_conditions(self, portfolio: Portfolio, operation: BuyOperation):
     if portfolio.ars < operation.cost:
+      logging.info(f"No hay ARS para ejecutar operación \n\t\tportflio: {portfolio.ars} - costo: {operation.cost}")
       raise ValueError(f"Can't buy {operation.unit_volume} {operation.mep_key} assets in USD, because there are not enough ARS")
   
   # TODO: NO lanza el PositionIncoherence
@@ -191,10 +193,14 @@ class MepStrategy:
   def can_arbitrate(self, portfolio: Portfolio, arbitrage_params: ArbitrageParams):
     sell = arbitrage_params.sell_operation
     buy = arbitrage_params.buy_operation
+    logging.info(f"sell {sell.mep_key} and buy {buy.mep_key}")
+
     if not (sell.unit_volume > 0 and buy.unit_volume > 0):
+      logging.info("no hay suficientes unidades de compra y venta para ejecuta la operación")
       return False
     
     if not (arbitrage_params.final_usd > arbitrage_params.initial_usd * (1 + self.minimum_earnings)):
+      logging.info(f"no hay suficientes ganancias esperadas\n{arbitrage_params.final_usd} <= {arbitrage_params.initial_usd * (1 + self.minimum_earnings)}")
       return False
 
     ratio = arbitrage_params.final_usd /arbitrage_params.initial_usd
@@ -208,6 +214,7 @@ class MepStrategy:
   def arbitrage(self, portfolio: Portfolio, arbitrage_params: ArbitrageParams, execution_id):
 
     if not self.can_arbitrate(portfolio, arbitrage_params):
+      logging.info("Double check 'can_arbitrate' fails")
       return
 
     # Notice that even though "can_arbitrate" checks the teoretical conditions
@@ -294,13 +301,14 @@ class MepListStrategy(MepStrategy):
   def run(self, portfolio: Portfolio, tickers: list[str]): # type: ignore
     self.validate_can_run(portfolio, tickers)
 
-    execution_id = str(datetime.now())
-    strategy_execution = StrategyExecution(execution_id, [])
-    self.broker.order_manager.add_execution(strategy_execution) 
 
     to_sell, to_buy = self.get_candidates(portfolio, tickers) 
     params = ArbitrageParams(to_sell, to_buy, portfolio.order_book, self.money_volume, self.tariff)
     if self.can_arbitrate(portfolio, params):
+      execution_id = str(datetime.now())
+      strategy_execution = StrategyExecution(execution_id, [])
+      self.broker.order_manager.add_execution(strategy_execution) 
+
       logging.info(f"Buy {to_buy}/{to_sell}")
       self.arbitrage(portfolio, params, execution_id)
     
