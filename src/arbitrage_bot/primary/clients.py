@@ -32,6 +32,14 @@ class HTTPClient(APIClient):
     response.raise_for_status()
     return response.json()
   
+  def last_price(self, symbol:str, market_id:str):
+    parameters = {
+      "marketId":market_id,
+      "symbol": symbol,
+      "entries":["BI,OF,LA"],
+    }
+    return self.get("/rest/marketdata/get", params=parameters)
+  
   def buy(self,market_id, ticker: str, price: float, 
           quantity: int, account,
           ord_type: str = "Limit", tif: str = "Day"):
