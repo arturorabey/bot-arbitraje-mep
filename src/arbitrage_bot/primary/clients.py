@@ -2,7 +2,7 @@ import json
 import logging
 import queue
 import sys
-from typing import AsyncGenerator, Optional
+from typing import AsyncGenerator, Optional, TypedDict
 
 import requests
 import websockets
@@ -167,6 +167,11 @@ class WSMarketDataClient(APIClient):
     if self.ws is not None:
         await self.ws.close()
 
+class OrderStatus(TypedDict):
+  order_id: str
+  status: str
+  text: str
+
 class WSOrdersClient(APIClient):
   def __init__(
       self, 
@@ -199,7 +204,8 @@ class WSOrdersClient(APIClient):
     order_id = order_report["orderId"]
     status = order_report["status"]
     text = order_report["text"]
-    
+
+    return OrderStatus(order_id=order_id, status=status, text=text)
 
   async def run(self, on_action = None):
     try:
@@ -213,11 +219,11 @@ class WSOrdersClient(APIClient):
         logging.debug("SENDED SUBSCRIPTION STRING")
 
         async for message in websocket:
-          logging.debug(f"RECEIVED MESSAGE:\n{message}")
+          logging.debug(f"RECEIVED ORDER:\n{message}")
 
           try:
-            price = WSMarketDataClient._parse_message(message)
-            yield price
+            order = self.parse_response(message)
+            yield order
 
           except TypeError as e:
             logging.error(f"Error parsing message \n {message}\n {e}")
