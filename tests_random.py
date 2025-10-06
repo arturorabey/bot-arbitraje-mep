@@ -5,15 +5,16 @@ from src.arbitrage_bot.primary.order_mannager import StrategyExecution
 sym = SymbolsMannager("veta")
 
 broker = Broker("veta", "CUENTA_VETA")
+money_available = broker.get_money_available()
 
-sym = sym.getCI("AL30D")
+print("ars  : ", money_available["ars"])
+print("usd d: ", money_available["usd_d"])
 
-print(sym)
-res = broker.http_client.last_price(sym, "ROFX")
-BID = float(res["marketData"]["BI"][0]["price"])
-print(BID)
-execution = StrategyExecution(id="1",orders=[])
-broker.order_manager.add_execution(execution)
-res = broker.buy(sym,1,price=BID, execution_id=execution.id)
+res = broker.http_client.positions("CUENTA_VETA")
 
-# print(res)
+positions = {}
+for pos in res["positions"]:
+  ref = (pos["instrument"]["symbolReference"])
+  positions[ref] = int(pos["buySize"])
+
+print(positions)
