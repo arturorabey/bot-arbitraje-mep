@@ -32,6 +32,13 @@ class HTTPClient(APIClient):
     response.raise_for_status()
     return response.json()
   
+  def account_report(self, account: str):
+    res = self.get(f"/rest/risk/accountReport/{account}")
+    return res
+  
+  def positions(self, account: str):
+    return self.get(f"/rest/risk/position/getPositions/{account}")
+  
   def last_price(self, symbol:str, market_id:str):
     parameters = {
       "marketId":market_id,
