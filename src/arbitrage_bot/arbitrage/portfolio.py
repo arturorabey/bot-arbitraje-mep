@@ -1,6 +1,6 @@
+from src.arbitrage_bot.broker import MoneyAvailable, Positions
 from src.arbitrage_bot.arbitrage.order_book import OrderBook
-from src.arbitrage_bot.interfaces import BymaTicker 
-from src.arbitrage_bot.translator import MepKey
+from src.arbitrage_bot.translator import BymaTicker, MepKey
 
 
 class PositionIncoherence(Exception):
@@ -8,6 +8,7 @@ class PositionIncoherence(Exception):
 
 class Portfolio:
   def __init__(self):
+    # TODO: Esto debería ser sólo BymaTicker
     self.assets_position: dict[BymaTicker | MepKey, int] = {}
     self.assets_parking: dict[BymaTicker | MepKey, int] = {}
     self.order_book = OrderBook()
@@ -76,3 +77,11 @@ class Portfolio:
       self.assets_position[ticker] = 0
       return None
     self.assets_position[ticker] -= volume
+  
+  def update_positions(self, positions: Positions):
+    self.assets_position = positions
+  
+  def update_portfolio(self, money_available: MoneyAvailable, positions: Positions):
+    self.ars = money_available['ars']
+    self.usd = money_available['usd_d']
+    return
