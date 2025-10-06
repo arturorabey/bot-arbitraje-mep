@@ -5,13 +5,14 @@ from dataclasses import dataclass
 
 from src.arbitrage_bot.primary.order_mannager import StrategyExecution
 from src.arbitrage_bot.id_types import MepKey, get_ars_ticker, get_usd_ticker
-from src.arbitrage_bot.interfaces import BrokerInterface
+from src.arbitrage_bot.broker import Broker
 from src.arbitrage_bot.arbitrage.portfolio import OrderBook, Portfolio
 from src.arbitrage_bot.arbitrage.prices import *
 from src.arbitrage_bot.translator import MepKeyDictionary
 
 
 # TODO: This file is 300 lines long. might be a good idea to split it.
+# TODO: The portfolio logic was completely updated, there is a looot of code deprecated. But this is for other moment.
 
 def calculateTariff(volume: int, price: float, tariff: float) -> float:
   return volume * price * tariff
@@ -120,7 +121,7 @@ class MepStrategy:
   """
   def __init__(
     self,
-    broker: BrokerInterface,
+    broker: Broker,
     tariff: float, 
     minimum_earnings: float, 
     money_volume: float,
@@ -157,14 +158,17 @@ class MepStrategy:
     # Buy A assets in USD
     logging.info(f"Buying {op.unit_volume} {op.mep_key} assets in USD")
     self.broker.buy(get_usd_ticker(op.mep_key), op.unit_volume, op.PRICE_USD.ask, execution_id)
-    portfolio.addAssets(op.mep_key, op.unit_volume)
+    # portfolio.addAssets(op.mep_key, op.unit_volume)
     portfolio.removeUSD(op.cost)
 
     # Sell A assets in ARS
     logging.info(f"Selling {op.unit_volume} {op.mep_key} assets in ARS")
     self.broker.sell(get_ars_ticker(op.mep_key), op.unit_volume, op.PRICE_ARS.bid, execution_id)
     portfolio.depositARS(op.returns)
-    portfolio.removeAssets(op.mep_key, op.unit_volume)
+    # portfolio.removeAssets(op.mep_key, op.unit_volume)
+
+    positions = self.broker.get_position()
+    portfolio.update_positions(positions) 
   
   def __validate_buy_usd_conditions(self, portfolio: Portfolio, operation: BuyOperation):
     if portfolio.ars < operation.cost:
@@ -176,7 +180,7 @@ class MepStrategy:
     # Buy B assets in ARS
     logging.info(f"Buying {operation.unit_volume} {operation.mep_key} assets in ARS")
     self.broker.buy(get_ars_ticker(operation.mep_key), operation.unit_volume, operation.PRICE_ARS.ask, execution_id)
-    portfolio.addAssets(operation.mep_key, operation.unit_volume)
+    # portfolio.addAssets(operation.mep_key, operation.unit_volume)
     portfolio.removeARS(operation.cost)
 
     # Sell B assets in USD
@@ -188,6 +192,11 @@ class MepStrategy:
     # logging.info(f"Removing {operation.mep_key} parking")
     # portfolio.removeParking(operation.mep_key, operation.unit_volume)
     # portfolio.removeAssets(operation.mep_key, operation.unit_volume)
+
+    # money_available = self.broker.get_money_available()
+    positions = self.broker.get_position()
+    portfolio.update_positions(positions) 
+
     return
   
   def can_arbitrate(self, portfolio: Portfolio, arbitrage_params: ArbitrageParams):
@@ -300,7 +309,6 @@ class MepListStrategy(MepStrategy):
     
   def run(self, portfolio: Portfolio, tickers: list[str]): # type: ignore
     self.validate_can_run(portfolio, tickers)
-
 
     to_sell, to_buy = self.get_candidates(portfolio, tickers) 
     params = ArbitrageParams(to_sell, to_buy, portfolio.order_book, self.money_volume, self.tariff)
