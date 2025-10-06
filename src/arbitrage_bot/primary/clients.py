@@ -169,6 +169,7 @@ class WSMarketDataClient(APIClient):
 
 class OrderStatus(TypedDict):
   order_id: str
+  symbol: str
   status: str
   text: str
 
@@ -200,12 +201,20 @@ class WSOrdersClient(APIClient):
     if data["type"] != "or":
       logging.info(f"Order report received an unexpected message:\n{data}")
       return None
-    order_report = data["order_report"] 
+
+
+    order_report = data["orderReport"] 
     order_id = order_report["orderId"]
+    symbol = order_report["instrumentId"]["symbol"]
     status = order_report["status"]
     text = order_report["text"]
 
-    return OrderStatus(order_id=order_id, status=status, text=text)
+    return OrderStatus(
+      order_id=order_id, 
+      symbol=symbol, 
+      status=status, 
+      text=text
+    )
 
   async def run(self, on_action = None):
     try:
