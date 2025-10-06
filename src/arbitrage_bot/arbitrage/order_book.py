@@ -1,7 +1,6 @@
 
 from src.arbitrage_bot.arbitrage.prices import Price
-from src.arbitrage_bot.interfaces import BymaTicker
-from src.arbitrage_bot.translator import MepKey
+from src.arbitrage_bot.translator import MepKey, BymaTicker
 
 type ListPrice = list[Price] 
 # type DictPrice = dict[BymaTicker, BymaPrice] | dict[MepKey, MepPrice] | dict[MepKey|BymaPrice, MepPrice|BymaPrice]
@@ -11,7 +10,7 @@ class OrderBook:
   Doesn't hold an "Historic", and doesn't know the different orders that are
   running in the current time, just the "cheapest" bid and the "cheapest" ask
   """
-  # OJO! ESTO SOLO DEBE RECIBIR BymaPrice. ¿No?
+  # TODO: OJO! ESTO SOLO DEBE RECIBIR BymaPrice. ¿No?
   def __init__(self):
     self.orders: dict[BymaTicker|MepKey, Price] = {}
 
