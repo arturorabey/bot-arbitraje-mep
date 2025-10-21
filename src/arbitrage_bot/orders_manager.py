@@ -23,6 +23,7 @@ class OrderParameters:
 class Order:
   parameters: OrderParameters
   validation: Callable[[], bool]
+  execution: Callable[[], bool]
 
 @dataclass
 class Execution:
@@ -47,11 +48,15 @@ class OrdersManager():
     for order in execution.orders_queue:
       count = 0
       while not order.validation() and count <= 5:
+        #TODO: create a "time observer", 
+        #I want that this validation occurs per
+        #second. If an order takes more than T seconds, cancel the whole
+        #execution, raise an error and continue with the next execution
         await self.orders_observer.wait()
         count += 1
       if count == 5:
         logging.error(f"Order couldn't execute, so we cancell all further execution\nparameters: {order.parameters}\nexecution:{execution.id}")
         return 
-      await self.execute_order(order)
+      order.execution()
       
     pass
