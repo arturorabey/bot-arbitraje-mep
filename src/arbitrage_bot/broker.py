@@ -28,7 +28,7 @@ class MoneyAvailable(TypedDict):
 type Positions = dict[BymaTicker, int]
 
 class Broker:
-  def __init__(self, provider :str,account: str, proprietary: str):
+  def __init__(self, provider :str, account: str, proprietary: str):
     self.orders_list: OrdersList = []
     # The use of queue.Queue is because the "run" method in a "Strategy" class
     # is executed in a separate thread, via "loop.run_executor" in
