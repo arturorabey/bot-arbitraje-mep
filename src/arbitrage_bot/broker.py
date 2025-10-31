@@ -3,7 +3,7 @@ import logging
 import queue
 import sys
 from datetime import datetime
-from typing import AsyncGenerator, TypedDict
+from typing import AsyncGenerator, Optional, TypedDict
 
 from src.arbitrage_bot.primary.order_mannager import OrderManager
 # from src.arbitrage_bot.interfaces import BrokerInterface
@@ -43,9 +43,14 @@ class Broker:
   def set_orders_storage(self,storage):
     self.orders_storage = storage
 
-  def get_money_available(self):
+  def get_money_available(self) -> Optional[MoneyAvailable]:
 
     res = self.http_client.account_report(self.account)
+
+    # print(res["status"])
+    if res["status"] == "ERROR":
+      logging.error(f"Error requesting money available:\n{res["description"]}\n{res["message"]}") 
+      return
 
     reports = res["accountData"]["detailedAccountReports"]
 
@@ -59,6 +64,7 @@ class Broker:
     return MoneyAvailable(ars = available_ars, usd_d = available_usdd)
 
   def get_position(self) -> Positions:
+    #FIXME: Mannage error in this line...
     res = self.http_client.positions("CUENTA_VETA")
 
     positions = {}
