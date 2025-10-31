@@ -27,9 +27,9 @@ class Order:
 
 @dataclass
 class Execution:
-  id: int
+  id: str
   validation: Callable[[], bool]
-  orders_queue: list[Order]
+  orders_generation: Callable[[],list[Order]]
 
 class OrdersManager():
   def __init__(self, provider: str, orders_observer: NewDataObserver[OrderParameters]) -> None:
