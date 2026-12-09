@@ -11,11 +11,15 @@ dólares), conectado al mercado por la API de Primary (reMarkets y Veta). Mira e
 tipo de cambio implícito en cada par de bonos y, cuando la diferencia entre dos pares cubre los
 costos, arma la operación de compra y venta.
 
+**El bot operó con dinero real**, con una cuenta en Veta, además de correr en reMarkets, el
+entorno de prueba de Primary.
+
 ## Repositorios relacionados
 
 - [`bot-arbitraje-mep-documentos`](https://github.com/arturorabey/bot-arbitraje-mep-documentos):
   el diseño y los análisis matemáticos (cálculo del MEP con tarifas, algoritmo de arbitraje,
-  manejo de órdenes), escritos en Typst.
+  manejo de órdenes), escritos en Typst. Se pueden leer en PDF desde su
+  [release](https://github.com/arturorabey/bot-arbitraje-mep-documentos/releases/latest).
 - [`bot-arbitraje-mep-front`](https://github.com/arturorabey/bot-arbitraje-mep-front): un
   tablero en Svelte que recibe por websocket los precios, la cartera y las órdenes.
 
