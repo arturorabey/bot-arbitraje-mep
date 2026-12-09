@@ -1,8 +1,9 @@
 # bot-arbitraje-mep
 
-> **Proyecto archivado, sin mantenimiento.** Lo desarrollamos entre enero y octubre de 2025
-> Arturo Rabey y Miguel De Lillo ([@miguedelillo](https://github.com/miguedelillo)). No se
-> actualizó desde entonces. **No hay garantía de que funcione**: la API de Primary pudo cambiar,
+> **Proyecto archivado, sin mantenimiento.** Proyecto de Arturo Rabey, desarrollado entre enero
+> y octubre de 2025, con la participación de Miguel De Lillo
+> ([@miguedelillo](https://github.com/miguedelillo)) en el desarrollo. No se actualizó desde
+> entonces. **No hay garantía de que funcione**: la API de Primary pudo cambiar,
 > y en el último estado de `master` parte de los tests no pasa (ver abajo). No es
 > asesoramiento financiero; no lo uses con dinero real.
 
