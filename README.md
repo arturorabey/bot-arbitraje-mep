@@ -1,3 +1,49 @@
+# bot-arbitraje-mep
+
+> **Proyecto archivado, sin mantenimiento.** Lo desarrollamos entre enero y octubre de 2025
+> Arturo Rabey y Miguel De Lillo ([@miguedelillo](https://github.com/miguedelillo)). No se
+> actualizó desde entonces. **No hay garantía de que funcione**: la API de Primary pudo cambiar,
+> y en el último estado de `master` parte de los tests no pasa (ver abajo). No es
+> asesoramiento financiero; no lo uses con dinero real.
+
+Bot de arbitraje del dólar MEP sobre bonos soberanos argentinos (AL/GD en pesos y en
+dólares), conectado al mercado por la API de Primary (reMarkets y Veta). Mira en tiempo real el
+tipo de cambio implícito en cada par de bonos y, cuando la diferencia entre dos pares cubre los
+costos, arma la operación de compra y venta.
+
+## Repositorios relacionados
+
+- [`bot-arbitraje-mep-documentos`](https://github.com/arturorabey/bot-arbitraje-mep-documentos):
+  el diseño y los análisis matemáticos (cálculo del MEP con tarifas, algoritmo de arbitraje,
+  manejo de órdenes), escritos en Typst.
+- [`bot-arbitraje-mep-front`](https://github.com/arturorabey/bot-arbitraje-mep-front): un
+  tablero en Svelte que recibe por websocket los precios, la cartera y las órdenes.
+
+## Estado al último commit
+
+- Los tests de `tests/`: 11 pasan, 10 fallan y 17 dan error; tres módulos de test no cargan
+  porque quedaron viejos después de un refactor. No se corrigió nada al publicar: el código
+  quedó como estaba.
+- Para correrlo hacen falta las variables `LOGS_ROOT`, `LOGS_ERRORS`, `LOGS_PRICES`,
+  `LOGS_ORDERS` y `LOGS_GENERAL`, un archivo `credenciales_<entorno>.yml` (ver
+  `src/arbitrage_bot/scripts/load_creds.py`) y dos dependencias que faltan en
+  `pyproject.toml`: `dacite` y `python-dotenv`.
+- Hay 12 ramas. La última en la que se trabajó es `paralelism_sell_error_fix`.
+
+## Qué se sacó antes de publicar
+
+La historia de git se reescribió para quitar credenciales, números de cuenta, la base de
+órdenes, certificados, archivos de instrumentos y las salidas de los notebooks. Los mails de
+los commits se reemplazaron por los anónimos de GitHub. El resto de la historia (fechas,
+autores y mensajes) es la original.
+
+---
+
+## README original (2025, en inglés)
+
+Lo que sigue es el README que tenía el repositorio. Algunas rutas que nombra ya no existen
+después de los refactors.
+
 # MEP Arbitrage Bot
 
 ## Project Overview

@@ -10,3 +10,7 @@ errors
 *.log
 __pycache__
 ./logs/*
+# Agregados al publicar
+*.pkl
+*.pem
+*.egg-info/
